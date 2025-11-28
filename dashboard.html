@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - TeamLoad</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    :root {
+        /* --- PALETTE: CALM FOCUS (Style B) --- */
+        --primary: #0d9488;       /* Teal 600 - Principale */
+        --primary-dark: #0f766e;  /* Teal 700 - Hover */
+        --primary-light: #ccfbf1; /* Teal 100 - Sfondi leggeri */
+        
+        --bg-body: #f0f9ff;       /* Sky 50 - Sfondo Pagina Rilassante */
+        --bg-card: #ffffff;       /* Bianco Puro */
+        
+        --text-main: #334155;     /* Slate 700 - Testo Principale (Morbido) */
+        --text-muted: #64748b;    /* Slate 500 - Testo Secondario */
+        
+        --danger: #f43f5e;        /* Rose 500 - Errore (Meno aggressivo del rosso) */
+        --warning: #f59e0b;       /* Amber 500 */
+        --success: #10b981;       /* Emerald 500 */
+        
+        /* --- OMBRE COLORATE --- */
+        --shadow-sm: 0 1px 2px 0 rgba(13, 148, 136, 0.05);
+        --shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.1), 0 2px 4px -1px rgba(13, 148, 136, 0.06);
+        --shadow-lg: 0 10px 15px -3px rgba(13, 148, 136, 0.1), 0 4px 6px -2px rgba(13, 148, 136, 0.05);
+        
+        --radius: 12px;
+        --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .app-container, .container { display: flex; width: 100%; min-height: 100vh; }
+
+    /* --- SIDEBAR (Glassmorphism) --- */
+    aside, .sidebar {
+        width: 260px;
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-right: 1px solid rgba(255, 255, 255, 0.5);
+        padding: 24px;
+        display: flex; flex-direction: column;
+        position: sticky; top: 0; height: 100vh;
+        flex-shrink: 0;
+        z-index: 50;
+    }
+
+    .logo {
+        display: flex; align-items: center; gap: 10px;
+        padding-bottom: 24px; margin-bottom: 10px;
+        color: var(--primary);
+        font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px;
+    }
+    
+    .nav-menu, nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+
+    .nav-link, nav a {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px 14px;
+        text-decoration: none;
+        color: var(--text-muted);
+        border-radius: 8px;
+        font-weight: 500;
+        transition: var(--transition);
+        cursor: pointer;
+    }
+
+    .nav-link:hover, nav a:hover {
+        background: var(--bg-body);
+        color: var(--primary);
+        transform: translateX(4px);
+    }
+
+    .nav-link.active, nav a.active {
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        font-weight: 600;
+    }
+
+    .user-profile, .profile {
+        margin-top: auto; padding-top: 20px;
+        border-top: 1px solid #e2e8f0;
+        display: flex; align-items: center; gap: 12px;
+        font-size: 0.85rem; color: var(--text-muted);
+    }
+    .user-avatar {
+        width: 36px; height: 36px; background: var(--primary-light);
+        color: var(--primary); border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    /* --- MAIN CONTENT --- */
+    main, .main-content {
+        flex: 1; padding: 32px 40px;
+        overflow-y: auto;
+    }
+
+    .page-header {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 32px;
+    }
+    
+    h1 {
+        font-size: 1.8rem; font-weight: 800;
+        color: var(--text-main);
+        display: flex; align-items: center; gap: 12px;
+    }
+    h1 .material-icons-sharp { color: var(--primary); }
+
+    /* --- CARDS & CONTAINERS --- */
+    .card, .stat-card, .chart-card, .table-card {
+        background: var(--bg-card);
+        border-radius: var(--radius);
+        padding: 24px;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(255,255,255,0.5);
+        transition: var(--transition);
+        position: relative; overflow: hidden;
+    }
+
+    .card:hover, .stat-card:hover, .chart-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    h2 {
+        font-size: 1.1rem; font-weight: 700;
+        color: var(--text-main); margin-bottom: 20px;
+        display: flex; align-items: center; gap: 10px;
+    }
+
+    /* --- LAYOUT GRIDS MANCANTI (FIX) --- */
+    .grid-full {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        margin-bottom: 24px;
+    }
+    .grid-thirds {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        margin-bottom: 32px;
+    }
+    @media (max-width: 1200px) {
+        .grid-thirds { grid-template-columns: 1fr; }
+    }
+    /* --- FINE LAYOUT GRIDS --- */
+
+
+    /* --- GRIDS (Vecchie classi, mantenute per compatibilità) --- */
+    .stats-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 24px; margin-bottom: 32px;
+    }
+    .stat-value { font-size: 2.2rem; font-weight: 800; color: var(--text-main); margin: 10px 0 5px 0; display: block; }
+    .stat-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-icon { font-size: 2rem; opacity: 0.8; }
+
+    .charts-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+        gap: 24px; margin-bottom: 32px;
+    }
+    .chart-container { position: relative; height: 300px; width: 100%; }
+
+    /* --- TABLES --- */
+    .data-table, .daily-table, .config-table {
+        width: 100%; border-collapse: collapse;
+    }
+    th {
+        text-align: left; padding: 16px;
+        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+        color: var(--text-muted); font-weight: 700;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    td {
+        padding: 16px; border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem; color: var(--text-main); vertical-align: middle;
+    }
+    tr:hover td { background: #f8fafc; }
+
+    /* Badges & FTE Cells */
+    .badge, .fte-badge, .fte-cell {
+        padding: 4px 10px; border-radius: 20px;
+        font-weight: 600; font-size: 0.8rem; display: inline-block;
+    }
+    .badge-progetto { background: #e0f2fe; color: #0369a1; }
+    .badge-studio { background: #f3e8ff; color: #7e22ce; }
+    .fte-overload { background: #ffe4e6; color: #be123c; }
+    .fte-underload { background: #fef3c7; color: #b45309; }
+    .fte-ok { color: #94a3b8; }
+    
+    /* --- FORMS & INPUTS --- */
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; color: var(--text-main); }
+    .form-control, input[type="text"], input[type="number"], input[type="date"], select, textarea {
+        width: 100%; padding: 10px 14px;
+        border: 1px solid #cbd5e1; border-radius: 8px;
+        font-size: 0.95rem; background: #fff;
+        transition: var(--transition);
+    }
+    .form-control:focus, input:focus, select:focus, textarea:focus {
+        outline: none; border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    /* --- BUTTONS --- */
+    .btn {
+        display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+        padding: 10px 20px; border-radius: 8px; border: none;
+        font-weight: 600; cursor: pointer; transition: var(--transition);
+        font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--primary); color: white; box-shadow: var(--shadow-sm); }
+    .btn-primary:hover { background: var(--primary-dark); box-shadow: var(--shadow); transform: translateY(-1px); }
+    .btn-success { background: var(--primary); color: white; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+    
+    .actions, .actions-bar { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: #f1f5f9; color: var(--text-muted); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: var(--transition); }
+    .btn-icon:hover { background: var(--primary); color: white; }
+
+    /* --- LOADER & SKELETON --- */
+    .loader-overlay {
+        position: fixed; inset: 0; background: rgba(255,255,255,0.8);
+        backdrop-filter: blur(4px); z-index: 9999;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .loader {
+        width: 40px; height: 40px;
+        border: 3px solid #e2e8f0; border-top-color: var(--primary);
+        border-radius: 50%; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Skeleton Shimmer */
+    @keyframes shimmer {
+        0% { background-position: -1000px 0; }
+        100% { background-position: 1000px 0; }
+    }
+    .skeleton {
+        animation: shimmer 2s infinite linear;
+        background: linear-gradient(to right, #f1f5f9 4%, #e2e8f0 25%, #f1f5f9 36%);
+        background-size: 1000px 100%;
+        border-radius: 6px; display: inline-block;
+    }
+    
+    /* Utility Skeletons */
+    .sk-text { height: 16px; width: 70%; margin-bottom: 8px; }
+    .sk-title { height: 24px; width: 40%; margin-bottom: 16px; }
+    .sk-card { height: 120px; width: 100%; border-radius: 12px; }
+    .sk-table-row { height: 40px; width: 100%; margin-bottom: 10px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .app-container, .container { flex-direction: column; }
+        aside, .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; padding: 16px; }
+        main, .main-content { padding: 20px; }
+        .charts-grid { grid-template-columns: 1fr; }
+    }
+</style>
+</head>
+<body>
+    <div class="loader-overlay" id="loader" style="display: none;">
+        <div class="loader"></div>
+    </div>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <span class="material-icons-sharp">insights</span>
+                <h1>TeamLoad</h1>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#" id="nav-dashboard" class="nav-link active">
+                    <span class="material-icons-sharp">dashboard</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" id="nav-mie" class="nav-link">
+                    <span class="material-icons-sharp">assignment_ind</span>
+                    <span>Le Mie Attività</span>
+                </a>
+                <a href="#" id="nav-carico" class="nav-link">
+                    <span class="material-icons-sharp">calendar_month</span>
+                    <span>Carico Giornaliero</span>
+                </a>
+                <a href="#" id="nav-team" class="nav-link">
+                    <span class="material-icons-sharp">people</span>
+                    <span>Gestione Team</span>
+                </a>
+                <? if (isAdmin) { ?>
+                <a href="#" id="nav-config" class="nav-link">
+                    <span class="material-icons-sharp">settings</span>
+                    <span>Configurazione</span>
+                </a>
+                <? } ?>
+            </nav>
+
+            <div class="user-profile">
+                <div class="user-avatar">
+                    <span class="material-icons-sharp">person</span>
+                </div>
+                <div class="user-info">
+                    <small id="user-email">Caricamento...</small>
+                </div>
+            </div>
+        </aside>
+
+<main class="main-content">
+    <header class="page-header">
+        <div class="page-title">
+            <span class="material-icons-sharp">dashboard</span>
+            <h1>Dashboard</h1>
+        </div>
+        <button class="btn btn-primary" id="open-modal-btn">
+            <span class="material-icons-sharp">add</span>
+            Nuova Attività
+        </button>
+    </header>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-icon">📊</span>
+            <span class="stat-value" id="stat-total-tasks">
+                <div class="skeleton" style="height: 36px; width: 60px; border-radius: 8px;"></div>
+            </span>
+            <span class="stat-label">Attività Totali</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-icon">🔥</span>
+            <span class="stat-value" id="stat-overloaded">
+                <div class="skeleton" style="height: 36px; width: 40px; border-radius: 8px;"></div>
+            </span>
+            <span class="stat-label">Utenti in Overload</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-icon">👥</span>
+            <span class="stat-value" id="stat-team-size">
+                <div class="skeleton" style="height: 36px; width: 40px; border-radius: 8px;"></div>
+            </span>
+            <span class="stat-label">Membri del Team</span>
+        </div>
+    </div>
+    
+    <div class="grid-full">
+        <div class="chart-card">
+            <h2>
+                <span class="material-icons-sharp">show_chart</span>
+                Carico Settimanale Team (FTE)
+            </h2>
+            <div class="chart-container" style="height: 350px;">
+                <canvas id="workloadChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-thirds">
+
+        <div class="chart-card">
+            <h2>
+                <span class="material-icons-sharp">pie_chart</span>
+                Distribuzione Attività
+            </h2>
+            <div class="chart-container" style="height: 250px;">
+                <canvas id="tasksCountChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h2>
+                <span class="material-icons-sharp">schedule</span>
+                Ore Totali
+            </h2>
+            <div class="chart-container" style="height: 250px;">
+                <canvas id="tasksEffortChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h2>
+                <span class="material-icons-sharp">functions</span>
+                Media Ore / Task
+            </h2>
+            <div class="chart-container" style="height: 250px;">
+                <canvas id="avgEffortChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="table-card">
+        <h2>📋 Dettaglio Carico Settimanale</h2>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Nome</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><div class="skeleton sk-text" style="width: 120px; height: 20px;"></div></td>
+                    </tr>
+                    <tr>
+                        <td><div class="skeleton sk-text" style="width: 150px; height: 20px;"></div></td>
+                    </tr>
+                    <tr>
+                        <td><div class="skeleton sk-text" style="width: 100px; height: 20px;"></div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+    </div>
+
+    <div class="modal-overlay" id="task-modal">
+        <div class="modal-content">
+            <button class="btn-close" id="close-modal-btn">
+                <span class="material-icons-sharp">close</span>
+            </button>
+            <div class="modal-header">
+                <span class="material-icons-sharp" style="color: var(--primary); font-size: 32px;">add_task</span>
+                <h2>Nuova Attività</h2>
+            </div>
+            <form id="task-form">
+                <div class="form-group">
+                    <label class="form-label">👤 Nome</label>
+                    <select id="nome" name="nome" class="form-control" required>
+                        <option disabled selected>Seleziona...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📌 Tipo</label>
+                    <select id="tipo" name="tipo" class="form-control" required>
+                        <option disabled selected>Seleziona...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">⏰ Durata</label>
+                    <select id="cluster" name="durata" class="form-control" required>
+                        <option disabled selected>Seleziona...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📅 Data Inizio</label>
+                    <input type="date" id="inizio" name="inizio" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📅 Data Fine (Opzionale)</label>
+                    <input type="date" id="fine" name="fine" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📝 Note</label>
+                    <textarea id="note" name="note" class="form-control"></textarea>
+                </div>
+                <button type="submit" class="btn-submit">Salva Attività</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        window.APP_SCRIPT_URL = "<?!= scriptUrl ?>";
+        let C_CLUSTER_MAP = {};
+
+async function init() {
+    // 1. SICUREZZA: Forziamo la chiusura IMMEDIATA della modale all'avvio.
+    // Questo annullerà qualsiasi CSS o JS precedente che la forzi ad aprirsi.
+    document.getElementById('task-modal').style.display = 'none'; 
+    
+    // 2. Rimuoviamo il vecchio elemento spinner dal DOM all'avvio (pulizia)
+    const oldLoader = document.getElementById('loader');
+    if (oldLoader) {
+        oldLoader.remove();
+    }
+
+    try {
+        const data = await scriptRunner.run('caricaDatiPerDashboard');
+        updateStats(data);
+        renderCharts(data);
+        renderTable(data.workload);
+        
+        const formData = await scriptRunner.run('getDatiPerForm');
+        C_CLUSTER_MAP = formData.clusterMap;
+        const sN = document.getElementById('nome'), sT = document.getElementById('tipo');
+        formData.nomi.forEach(n => sN.innerHTML += `<option value="${n}">${n}</option>`);
+        Object.keys(formData.clusterMap).forEach(k => sT.innerHTML += `<option value="${k}">${k}</option>`);
+        
+        // 3. Rimuoviamo la chiamata obsoleta al loader (già gestito da .remove())
+        // document.getElementById('loader').style.display = 'none'; // NON SERVE PIÙ
+
+    } catch(e) { 
+        alert("Errore durante l'inizializzazione: " + e.message); 
+        // 4. Se c'è un errore, forziamo di nuovo la chiusura del modal per non bloccare l'utente
+        document.getElementById('task-modal').style.display = 'none';
+    }
+}
+
+        function updateStats(data) {
+            document.getElementById('stat-total-tasks').textContent = data.kpi.reduce((s,i)=>s+i.count,0);
+            document.getElementById('stat-overloaded').textContent = data.workload.filter(u=>u.settimane.some(s=>s.fte>1)).length;
+            document.getElementById('stat-team-size').textContent = data.workload.length;
+        }
+
+function renderCharts(data) {
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.color = '#64748b'; // Colore testo slate-500
+            
+            // --- PALETTE COLORI FISSA E DISTINTA ---
+            // Usiamo colori forti e diversi per non confonderli
+            const TYPE_COLORS = {
+                'progetto': '#4f46e5',      // Indigo (Manageriale)
+                'sviluppo': '#0ea5e9',      // Sky Blue (Tecnico)
+                'commissioning': '#f97316', // Orange (Attenzione/Cantiere)
+                'studio': '#10b981',        // Emerald (Ricerca/Verde)
+                'fine-tuning': '#ec4899',   // Pink (Rifinitura)
+                'gestione attività': '#6366f1', // Violet (Admin)
+                'sopralluogo': '#eab308',   // Yellow (Esterno)
+                'default': '#94a3b8'        // Grey (Altro)
+            };
+
+            const kpi = data.kpi;
+            const labels = kpi.map(x => x.label);
+            
+            // Generiamo l'array di colori basato sulle etichette presenti
+            const backgroundColors = labels.map(label => {
+                const key = label.toLowerCase().trim();
+                // Cerca se la label contiene una delle chiavi (es. "sviluppo software" -> usa colore "sviluppo")
+                const match = Object.keys(TYPE_COLORS).find(k => key.includes(k));
+                return match ? TYPE_COLORS[match] : TYPE_COLORS['default'];
+            });
+
+            // 1. GRAFICO WORKLOAD (Settimanale)
+            // Qui usiamo un colore unico o ciclico per le persone, non per le attività
+            const personColors = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4'];
+            
+            if(window.chartWorkload) window.chartWorkload.destroy();
+            window.chartWorkload = new Chart(document.getElementById('workloadChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.workload[0].settimane.map(s => s.label),
+                    datasets: data.workload.map((u, i) => ({
+                        label: u.nome,
+                        data: u.settimane.map(s => s.fte),
+                        backgroundColor: personColors[i % personColors.length],
+                        borderRadius: 4,
+                        borderSkipped: false
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9', drawBorder: false } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+            
+            // 2. GRAFICO DISTRIBUZIONE (Ciambella)
+            if(window.chartCount) window.chartCount.destroy();
+            window.chartCount = new Chart(document.getElementById('tasksCountChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: kpi.map(x => x.count),
+                        backgroundColor: backgroundColors, // Usa i colori fissi
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { position: 'right', labels: { usePointStyle: true, font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 3. GRAFICO ORE TOTALI (Barre Orizzontali)
+            if(window.chartEffort) window.chartEffort.destroy();
+            window.chartEffort = new Chart(document.getElementById('tasksEffortChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Ore Totali',
+                        data: kpi.map(x => x.effort),
+                        backgroundColor: backgroundColors, // Usa gli stessi colori della ciambella
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // Barre orizzontali per leggere meglio i nomi
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#f1f5f9', drawBorder: false } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+            
+            // 4. GRAFICO MEDIA (Barre Verticali)
+            if(window.chartAvg) window.chartAvg.destroy();
+            window.chartAvg = new Chart(document.getElementById('avgEffortChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Media Ore/Task',
+                        data: kpi.map(x => x.avg),
+                        backgroundColor: '#cbd5e1', // Grigio neutro per la media, o usa backgroundColors se preferisci
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9', drawBorder: false } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderTable(workload) {
+            const th = document.querySelector('.data-table thead tr');
+            const tb = document.querySelector('.data-table tbody');
+            th.innerHTML = '<th>Nome</th>';
+            tb.innerHTML = '';
+            workload[0].settimane.forEach(s => th.innerHTML += `<th>${s.label}</th>`);
+            workload.forEach(u => {
+                let html = `<td><strong>${u.nome}</strong></td>`;
+                u.settimane.forEach(s => {
+                    let cls = 'fte-ok';
+                    if(s.fte > 1) cls = 'fte-overload';
+                    else if(s.fte > 0 && s.fte < 0.8) cls = 'fte-underload';
+                    html += `<td><span class="fte-badge ${cls}">${s.fte.toFixed(2)}</span></td>`;
+                });
+                tb.innerHTML += `<tr>${html}</tr>`;
+            });
+        }
+
+        // Event Listeners
+        document.getElementById('tipo').onchange = function() {
+            const sel = document.getElementById('cluster');
+            sel.innerHTML = '<option>Seleziona...</option>';
+            (C_CLUSTER_MAP[this.value]||[]).forEach(o => sel.innerHTML += `<option value="${o.value}">${o.label}</option>`);
+        };
+        
+document.getElementById('task-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    
+    // RIMOSSA CHIAMATA AL VECCHIO LOADER
+    // document.getElementById('loader').style.display = 'flex'; // ERA SBAGLIATO
+    
+    // Potresti qui mostrare una versione Skeleton o un pulsante disabilitato
+    
+    try {
+        await scriptRunner.run('aggiungiAttivitaDaForm', Object.fromEntries(fd));
+        
+        // La modale è l'unica cosa che dobbiamo nascondere
+        document.getElementById('task-modal').style.display = 'none'; 
+        
+        // Ricarichiamo i dati dopo il salvataggio
+        await init(); 
+        
+    } catch(err) {
+        alert('Errore: ' + err.message);
+        // RIMOSSA CHIAMATA AL VECCHIO LOADER QUI
+        // document.getElementById('loader').style.display = 'none'; // ERA SBAGLIATO
+    }
+};
+        
+        document.getElementById('open-modal-btn').onclick = () => {
+            document.getElementById('task-modal').style.display = 'flex';
+        };
+        
+        document.getElementById('close-modal-btn').onclick = () => {
+            document.getElementById('task-modal').style.display = 'none';
+        };
+        
+        document.getElementById('task-modal').onclick = (e) => {
+            if (e.target === document.getElementById('task-modal')) {
+                document.getElementById('task-modal').style.display = 'none';
+            }
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            // Navigazione
+            ['dashboard','mie','carico','team','config'].forEach(p => {
+                const el = document.getElementById('nav-'+p);
+                if(el) el.onclick = (e) => {
+                    e.preventDefault();
+                    window.open("<?!= scriptUrl ?>?page="+p, "_top");
+                };
+            });
+            
+            init();
+            
+            google.script.run
+                .withSuccessHandler(email => {
+                    document.getElementById('user-email').textContent = email;
+                })
+                .getUserEmail();
+        });
+    </script>
+    
+    <?!= HtmlService.createHtmlOutputFromFile('common').getContent() ?>
+</body>
+</html>

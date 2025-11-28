@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurazione</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp" rel="stylesheet">
+
+    <style>
+    :root {
+        /* --- PALETTE: CALM FOCUS (Style B) --- */
+        --primary: #0d9488;       /* Teal 600 - Principale */
+        --primary-dark: #0f766e;  /* Teal 700 - Hover */
+        --primary-light: #ccfbf1; /* Teal 100 - Sfondi leggeri */
+        
+        --bg-body: #f0f9ff;       /* Sky 50 - Sfondo Pagina Rilassante */
+        --bg-card: #ffffff;       /* Bianco Puro */
+        
+        --text-main: #334155;     /* Slate 700 - Testo Principale (Morbido) */
+        --text-muted: #64748b;    /* Slate 500 - Testo Secondario */
+        
+        --danger: #f43f5e;        /* Rose 500 - Errore (Meno aggressivo del rosso) */
+        --warning: #f59e0b;       /* Amber 500 */
+        --success: #10b981;       /* Emerald 500 */
+        
+        /* --- OMBRE COLORATE (Il segreto del design moderno) --- */
+        --shadow-sm: 0 1px 2px 0 rgba(13, 148, 136, 0.05);
+        --shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.1), 0 2px 4px -1px rgba(13, 148, 136, 0.06);
+        --shadow-lg: 0 10px 15px -3px rgba(13, 148, 136, 0.1), 0 4px 6px -2px rgba(13, 148, 136, 0.05);
+        
+        --radius: 12px;
+        --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .app-container, .container { display: flex; width: 100%; min-height: 100vh; }
+
+    /* --- SIDEBAR --- */
+aside, .sidebar {
+        width: 260px;
+        background: rgba(255, 255, 255, 0.7); /* Bianco al 70% di opacità */
+        backdrop-filter: blur(12px);          /* Effetto sfocatura vetro */
+        -webkit-backdrop-filter: blur(12px);  /* Per Safari */        
+        border-right: 1px solid rgba(255, 255, 255, 0.5); /* Bordo semitrasparente */
+        padding: 24px;
+        display: flex; flex-direction: column;
+        position: sticky; top: 0; height: 100vh;
+        flex-shrink: 0;
+        z-index: 50;
+    }
+
+    .logo {
+        display: flex; align-items: center; gap: 10px;
+        padding-bottom: 24px; margin-bottom: 10px;
+        color: var(--primary);
+        font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px;
+    }
+    
+    .nav-menu, nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+
+    .nav-link, nav a {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px 14px;
+        text-decoration: none;
+        color: var(--text-muted);
+        border-radius: 8px;
+        font-weight: 500;
+        transition: var(--transition);
+        cursor: pointer;
+    }
+
+    .nav-link:hover, nav a:hover {
+        background: var(--bg-body);
+        color: var(--primary);
+        transform: translateX(4px);
+    }
+
+    .nav-link.active, nav a.active {
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        font-weight: 600;
+    }
+
+    .user-profile, .profile {
+        margin-top: auto; padding-top: 20px;
+        border-top: 1px solid #e2e8f0;
+        display: flex; align-items: center; gap: 12px;
+        font-size: 0.85rem; color: var(--text-muted);
+    }
+    .user-avatar {
+        width: 36px; height: 36px; background: var(--primary-light);
+        color: var(--primary); border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    /* --- MAIN CONTENT --- */
+    main, .main-content {
+        flex: 1; padding: 32px 40px;
+        overflow-y: auto;
+    }
+
+    .page-header {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 32px;
+    }
+    
+    h1 {
+        font-size: 1.8rem; font-weight: 800;
+        color: var(--text-main);
+        display: flex; align-items: center; gap: 12px;
+    }
+    h1 .material-icons-sharp { color: var(--primary); }
+
+    /* --- CARDS & CONTAINERS --- */
+    .card, .stat-card, .chart-card, .table-card {
+        background: var(--bg-card);
+        border-radius: var(--radius);
+        padding: 24px;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(255,255,255,0.5); /* Bordo sottile */
+        transition: var(--transition);
+        position: relative; overflow: hidden;
+    }
+
+    .card:hover, .stat-card:hover, .chart-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    h2 {
+        font-size: 1.1rem; font-weight: 700;
+        color: var(--text-main); margin-bottom: 20px;
+        display: flex; align-items: center; gap: 10px;
+    }
+
+    /* --- GRIDS (Dashboard) --- */
+    .stats-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 24px; margin-bottom: 32px;
+    }
+    .stat-value { font-size: 2.2rem; font-weight: 800; color: var(--text-main); margin: 10px 0 5px 0; display: block; }
+    .stat-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-icon { font-size: 2rem; opacity: 0.8; }
+
+    .charts-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+        gap: 24px; margin-bottom: 32px;
+    }
+    .chart-container { position: relative; height: 300px; width: 100%; }
+
+    /* --- TABLES --- */
+    .data-table, .daily-table, .config-table {
+        width: 100%; border-collapse: collapse;
+    }
+    th {
+        text-align: left; padding: 16px;
+        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+        color: var(--text-muted); font-weight: 700;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    td {
+        padding: 16px; border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem; color: var(--text-main); vertical-align: middle;
+    }
+    tr:hover td { background: #f8fafc; }
+
+    /* Badges & FTE Cells */
+    .badge, .fte-badge, .fte-cell {
+        padding: 4px 10px; border-radius: 20px;
+        font-weight: 600; font-size: 0.8rem; display: inline-block;
+    }
+    .badge-progetto { background: #e0f2fe; color: #0369a1; }
+    .badge-studio { background: #f3e8ff; color: #7e22ce; }
+    .fte-overload { background: #ffe4e6; color: #be123c; }
+    .fte-underload { background: #fef3c7; color: #b45309; }
+    .fte-ok { color: #94a3b8; }
+    
+    /* --- FORMS & INPUTS --- */
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; color: var(--text-main); }
+    .form-control, input[type="text"], input[type="number"], input[type="date"], select, textarea {
+        width: 100%; padding: 10px 14px;
+        border: 1px solid #cbd5e1; border-radius: 8px;
+        font-size: 0.95rem; background: #fff;
+        transition: var(--transition);
+    }
+    .form-control:focus, input:focus, select:focus, textarea:focus {
+        outline: none; border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    /* --- BUTTONS --- */
+    .btn {
+        display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+        padding: 10px 20px; border-radius: 8px; border: none;
+        font-weight: 600; cursor: pointer; transition: var(--transition);
+        font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--primary); color: white; box-shadow: var(--shadow-sm); }
+    .btn-primary:hover { background: var(--primary-dark); box-shadow: var(--shadow); transform: translateY(-1px); }
+    .btn-success { background: var(--primary); color: white; } /* Uniformiamo al tema */
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+    
+    .actions, .actions-bar { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: #f1f5f9; color: var(--text-muted); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: var(--transition); }
+    .btn-icon:hover { background: var(--primary); color: white; }
+
+    /* --- LOADER & SKELETON --- */
+    .loader-overlay {
+        position: fixed; inset: 0; background: rgba(255,255,255,0.8);
+        backdrop-filter: blur(4px); z-index: 9999;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .loader {
+        width: 40px; height: 40px;
+        border: 3px solid #e2e8f0; border-top-color: var(--primary);
+        border-radius: 50%; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Skeleton Shimmer */
+    @keyframes shimmer {
+        0% { background-position: -1000px 0; }
+        100% { background-position: 1000px 0; }
+    }
+    .skeleton {
+        animation: shimmer 2s infinite linear;
+        background: linear-gradient(to right, #f1f5f9 4%, #e2e8f0 25%, #f1f5f9 36%);
+        background-size: 1000px 100%;
+        border-radius: 6px; display: inline-block;
+    }
+    
+    /* Utility Skeletons */
+    .sk-text { height: 16px; width: 70%; margin-bottom: 8px; }
+    .sk-title { height: 24px; width: 40%; margin-bottom: 16px; }
+    .sk-card { height: 120px; width: 100%; border-radius: 12px; }
+    .sk-table-row { height: 40px; width: 100%; margin-bottom: 10px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .app-container, .container { flex-direction: column; }
+        aside, .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; padding: 16px; }
+        main, .main-content { padding: 20px; }
+        .charts-grid { grid-template-columns: 1fr; }
+    }
+</style>
+</head>
+<body>
+
+    <div class="loader-overlay" id="loader">
+        <div class="loader"></div>
+    </div>
+
+    <div class="container">
+        <aside>
+            <div class="logo">
+                <span class="material-icons-sharp">insights</span> TeamLoad
+            </div>
+
+            <nav>
+                <a href="#" id="nav-dashboard" class="<?!= currentPage === 'dashboard' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">dashboard</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" id="nav-mie" class="<?!= currentPage === 'mie' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">assignment_ind</span>
+                    <span>Le Mie Attività</span>
+                </a>
+                <a href="#" id="nav-carico" class="<?!= currentPage === 'carico' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">calendar_month</span>
+                    <span>Carico Giornaliero</span>
+                </a>
+                <a href="#" id="nav-team" class="<?!= currentPage === 'team' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">people</span>
+                    <span>Gestione Team</span>
+                </a>
+
+                <? if (isAdmin) { ?>
+                    <a href="#" id="nav-config" class="<?!= currentPage === 'config' ? 'active' : '' ?>">
+                        <span class="material-icons-sharp">settings</span>
+                        <span>Configurazione</span>
+                    </a>
+                <? } ?>
+            </nav>
+
+            <div class="profile">
+                <span class="material-icons-sharp" style="font-size: 1.2rem;">account_circle</span>
+                <br>
+                <span id="user-email">Caricamento...</span>
+            </div>
+        </aside>
+
+        <main>
+            <h1>
+                <span class="material-icons-sharp">settings</span>
+                Configurazione Attività
+            </h1>
+
+            <div class="card">
+                <h2>
+                    <span class="material-icons-sharp">schedule</span>
+                    Opzioni Durata per Tipo Attività
+                </h2>
+                <p>Modifica le opzioni che appaiono nel menu a tendina "Durata" quando si inserisce una nuova attività.</p>
+                <table class="config-table" id="clusterMapTable">
+                    <thead>
+                        <tr>
+                            <th>Tipo Attività</th>
+                            <th>Label (Testo Opzione)</th>
+                            <th>Valore (Ore/Giorni)</th>
+                            <th>Azioni</th>
+                        </tr>
+                    </thead>
+<tbody>
+    <tr>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-btn-icon"></div></td>
+    </tr>
+    <tr>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-btn-icon"></div></td>
+    </tr>
+</tbody>
+                </table>
+<div class="actions-bar">
+    <button class="btn btn-primary" onclick="addClusterMapRow()">
+        <span class="material-icons-sharp">add</span> Aggiungi Opzione Durata
+    </button>
+    <button class="btn btn-success" onclick="saveClusterMapData()">
+        <span class="material-icons-sharp">save</span> Salva Modifiche Durate
+    </button>
+</div>
+            </div>
+
+            <div class="card">
+                <h2>
+                    <span class="material-icons-sharp">info</span>
+                    Testi Informativi per Tipo Attività
+                </h2>
+                <p>Modifica i testi di aiuto che appaiono sotto il menu "Durata".</p>
+                <table class="config-table" id="clusterInfoTable">
+                    <thead>
+                        <tr>
+                            <th>Tipo Attività</th>
+                            <th>Testo Informativo</th>
+                            <th>Azioni</th>
+                        </tr>
+                    </thead>
+<tbody>
+    <tr>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-btn-icon"></div></td>
+    </tr>
+    <tr>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-input"></div></td>
+        <td><div class="skeleton sk-btn-icon"></div></td>
+    </tr>
+</tbody>
+                </table>
+<div class="actions-bar">
+    <button class="btn btn-primary" onclick="addClusterInfoRow()">
+        <span class="material-icons-sharp">add</span> Aggiungi Testo Info
+    </button>
+    <button class="btn btn-success" onclick="saveClusterInfoData()">
+        <span class="material-icons-sharp">save</span> Salva Modifiche Info
+    </button>
+</div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Inietta URL script dal server
+        window.APP_SCRIPT_URL = "<?!= scriptUrl ?>";
+
+        const clusterMapTableBody = document.querySelector('#clusterMapTable tbody');
+        const clusterInfoTableBody = document.querySelector('#clusterInfoTable tbody');
+
+        /* =======================================
+           CARICA CONFIGURAZIONE
+        ======================================= */
+        async function caricaConfigurazione() {
+            toggleLoader(true);
+            try {
+                const data = await scriptRunner.run('getConfigData');
+                popolaTabellaClusterMap(data.clusterMap);
+                popolaTabellaClusterInfo(data.clusterInfo);
+                toggleLoader(false);
+            } catch (error) {
+                handleError(error, 'Caricamento Configurazione');
+            }
+        }
+
+        function popolaTabellaClusterMap(data) {
+            clusterMapTableBody.innerHTML = "";
+            if (!data || data.length === 0) {
+                clusterMapTableBody.innerHTML = "<tr><td colspan='4' style='text-align: center;'>Nessun dato.</td></tr>";
+                return;
+            }
+            data.forEach(row => addClusterMapRow(row.tipo, row.label, row.valore));
+        }
+
+        function popolaTabellaClusterInfo(data) {
+            clusterInfoTableBody.innerHTML = "";
+            if (!data || data.length === 0) {
+                clusterInfoTableBody.innerHTML = "<tr><td colspan='3' style='text-align: center;'>Nessun dato.</td></tr>";
+                return;
+            }
+            data.forEach(row => addClusterInfoRow(row.tipo, row.info));
+        }
+
+        /* =======================================
+           GESTIONE RIGHE TABELLE
+        ======================================= */
+        function addClusterMapRow(tipo = '', label = '', valore = '') {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="text" value="${escapeHtml(tipo)}" placeholder="es. progetto"></td>
+                <td><input type="text" value="${escapeHtml(label)}" placeholder="es. 16 ore totali"></td>
+                <td><input type="text" value="${escapeHtml(valore)}" placeholder="es. 16"></td>
+                <td><button class="btn btn-danger" onclick="removeRow(this)"><span class="material-icons-sharp" style="font-size: 16px;">delete</span></button></td>
+            `;
+
+            const loadingRow = clusterMapTableBody.querySelector('td[colspan="4"]');
+            if (loadingRow) clusterMapTableBody.innerHTML = "";
+
+            clusterMapTableBody.appendChild(tr);
+        }
+
+        function addClusterInfoRow(tipo = '', info = '') {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="text" value="${escapeHtml(tipo)}" placeholder="es. progetto"></td>
+                <td><input type="text" value="${escapeHtml(info)}" placeholder="Testo aiuto..."></td>
+                <td><button class="btn btn-danger" onclick="removeRow(this)"><span class="material-icons-sharp" style="font-size: 16px;">delete</span></button></td>
+            `;
+
+            const loadingRow = clusterInfoTableBody.querySelector('td[colspan="3"]');
+            if (loadingRow) clusterInfoTableBody.innerHTML = "";
+
+            clusterInfoTableBody.appendChild(tr);
+        }
+
+        function removeRow(button) {
+            const tr = button.closest('tr');
+            if (tr) tr.remove();
+        }
+
+        /* =======================================
+           SALVA CONFIGURAZIONE
+        ======================================= */
+        async function saveClusterMapData() {
+            const data = [];
+            clusterMapTableBody.querySelectorAll('tr').forEach(tr => {
+                const inputs = tr.querySelectorAll('input');
+                if (inputs.length === 3) {
+                    const tipo = inputs[0].value.trim();
+                    const label = inputs[1].value.trim();
+                    const valore = inputs[2].value.trim();
+                    if (tipo && label && valore) {
+                        data.push({ tipo, label, valore });
+                    }
+                }
+            });
+
+            toggleLoader(true);
+            try {
+                const message = await scriptRunner.run('saveConfigData', 'clusterMap', data);
+                showNotification(message, 'success');
+                await caricaConfigurazione();
+            } catch (error) {
+                handleError(error, 'Salvataggio ClusterMap');
+            } finally {
+                toggleLoader(false);
+            }
+        }
+
+        async function saveClusterInfoData() {
+            const data = [];
+            clusterInfoTableBody.querySelectorAll('tr').forEach(tr => {
+                const inputs = tr.querySelectorAll('input');
+                if (inputs.length === 2) {
+                    const tipo = inputs[0].value.trim();
+                    const info = inputs[1].value.trim();
+                    if (tipo && info) {
+                        data.push({ tipo, info });
+                    }
+                }
+            });
+
+            toggleLoader(true);
+            try {
+                const message = await scriptRunner.run('saveConfigData', 'clusterInfo', data);
+                showNotification(message, 'success');
+                await caricaConfigurazione();
+            } catch (error) {
+                handleError(error, 'Salvataggio ClusterInfo');
+            } finally {
+                toggleLoader(false);
+            }
+        }
+
+        /* =======================================
+           INIZIALIZZAZIONE
+        ======================================= */
+        document.addEventListener("DOMContentLoaded", () => {
+            console.log('🚀 Configurazione - Inizializzazione');
+            caricaConfigurazione();
+            console.log('✅ Configurazione - Inizializzazione completata');
+        });
+    </script>
+
+    <!-- Include Common JS -->
+    <?!= HtmlService.createHtmlOutputFromFile('common').getContent() ?>
+
+</body>
+</html>

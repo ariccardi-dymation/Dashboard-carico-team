@@ -1,0 +1,416 @@
+<script>
+/* ==================================================================
+   TEAMLOAD - JAVASCRIPT COMUNE
+   Funzioni condivise tra tutte le pagine
+================================================================== */
+
+/**
+ * Configurazione globale
+ */
+const APP_CONFIG = {
+  LOADER_DELAY: 300, // ms
+  CACHE_TTL: 300000, // 5 minuti
+  MAX_RETRIES: 3
+};
+
+/* ==================================================================
+   GESTIONE LOADER
+================================================================== */
+
+/**
+ * Mostra/nasconde il loader globale con animazione fluida
+ */
+function toggleLoader(show) {
+  const loader = document.getElementById('loader');
+  if (!loader) return;
+  
+  if (show) {
+    loader.style.display = 'flex';
+    loader.style.opacity = '0';
+    setTimeout(() => loader.style.opacity = '1', 10);
+  } else {
+    loader.style.opacity = '0';
+    setTimeout(() => loader.style.display = 'none', APP_CONFIG.LOADER_DELAY);
+  }
+}
+
+/* ==================================================================
+   GESTIONE ERRORI
+================================================================== */
+
+/**
+ * Gestore errori centralizzato con logging
+ */
+function handleError(error, context = 'Operazione') {
+  toggleLoader(false);
+  console.error(`[${context}] Errore:`, error);
+  
+  // Messaggio user-friendly
+  let userMessage = error.message || 'Si è verificato un errore imprevisto.';
+  
+  // Personalizza messaggi comuni
+  if (userMessage.includes('not found') || userMessage.includes('non trovato')) {
+    userMessage = 'Dati non disponibili. Riprova più tardi.';
+  } else if (userMessage.includes('Accesso negato')) {
+    userMessage = 'Non hai i permessi necessari per questa operazione.';
+  }
+  
+  showNotification(userMessage, 'error');
+}
+
+/**
+ * Mostra una notifica toast
+ */
+function showNotification(message, type = 'info') {
+  // Crea elemento notifica se non esiste
+  let notification = document.getElementById('app-notification');
+  if (!notification) {
+    notification = document.createElement('div');
+    notification.id = 'app-notification';
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 15px 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      z-index: 10000;
+      max-width: 400px;
+      display: none;
+      animation: slideIn 0.3s ease-out;
+    `;
+    document.body.appendChild(notification);
+  }
+  
+  // Stili per tipo
+  const styles = {
+    info: { bg: '#1a73e8', color: '#fff' },
+    success: { bg: '#388e3c', color: '#fff' },
+    error: { bg: '#d32f2f', color: '#fff' },
+    warning: { bg: '#f9a825', color: '#fff' }
+  };
+  
+  const style = styles[type] || styles.info;
+  notification.style.backgroundColor = style.bg;
+  notification.style.color = style.color;
+  notification.textContent = message;
+  notification.style.display = 'block';
+  
+  // Auto-hide dopo 5 secondi
+  setTimeout(() => {
+    notification.style.opacity = '0';
+    setTimeout(() => notification.style.display = 'none', 300);
+    notification.style.opacity = '1';
+  }, 5000);
+}
+
+/* ==================================================================
+   NAVIGAZIONE
+================================================================== */
+
+/**
+ * Naviga a una pagina della Web App
+ */
+function navigateTo(page) {
+  try {
+    // Ottiene l'URL base dal template (iniettato dal server)
+    const urlBase = window.APP_SCRIPT_URL || '';
+    
+    if (!urlBase) {
+      console.error('URL script non disponibile');
+      return;
+    }
+    
+    let urlCompleta = urlBase;
+    if (page && page !== 'dashboard') {
+      urlCompleta = `${urlBase}?page=${page}`;
+    }
+    
+    // Naviga
+    window.open(urlCompleta, "_top");
+    
+  } catch (error) {
+    console.error('Errore navigazione:', error);
+    showNotification('Errore durante la navigazione', 'error');
+  }
+}
+
+/**
+ * Setup listener navigazione per tutti i link del menu
+ */
+function setupNavigation() {
+  const navLinks = {
+    'nav-dashboard': 'dashboard',
+    'nav-mie': 'mie',
+    'nav-carico': 'carico',
+    'nav-team': 'team',
+    'nav-config': 'config'
+  };
+  
+  Object.entries(navLinks).forEach(([id, page]) => {
+    const element = document.getElementById(id);
+    if (element) {
+      element.onclick = (e) => {
+        e.preventDefault();
+        navigateTo(page);
+      };
+    }
+  });
+}
+
+/* ==================================================================
+   UTILITY
+================================================================== */
+
+/**
+ * Escape HTML per prevenire XSS
+ */
+function escapeHtml(unsafe) {
+  if (unsafe === null || unsafe === undefined) return '';
+  return unsafe
+    .toString()
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+/**
+ * Formatta una data in formato italiano (gg/mm/aaaa)
+ */
+function formattaData(dateValue) {
+  if (!dateValue) return '–';
+  
+  try {
+    const date = new Date(dateValue);
+    if (isNaN(date.getTime())) return dateValue;
+    
+    const giorno = String(date.getDate()).padStart(2, '0');
+    const mese = String(date.getMonth() + 1).padStart(2, '0');
+    const anno = date.getFullYear();
+    
+    return `${giorno}/${mese}/${anno}`;
+  } catch (e) {
+    console.error('Errore formattazione data:', e);
+    return dateValue;
+  }
+}
+
+/**
+ * Formatta un numero come FTE
+ */
+function formattaFTE(valore) {
+  if (valore === null || valore === undefined || valore === '') return '–';
+  const num = parseFloat(valore);
+  if (isNaN(num)) return '–';
+  return num.toFixed(2);
+}
+
+/**
+ * Debounce per limitare chiamate ripetute
+ */
+function debounce(func, wait) {
+  let timeout;
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout);
+      func(...args);
+    };
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+  };
+}
+
+/**
+ * Validazione form semplice
+ */
+const FormValidator = {
+  isValidEmail(email) {
+    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return regex.test(email);
+  },
+  
+  isValidDate(dateString) {
+    const date = new Date(dateString);
+    return !isNaN(date.getTime());
+  },
+  
+  isNotEmpty(value) {
+    return value !== null && value !== undefined && value.toString().trim().length > 0;
+  },
+  
+  isPositiveNumber(value) {
+    const num = parseFloat(value);
+    return !isNaN(num) && num > 0;
+  }
+};
+
+/* ==================================================================
+   GOOGLE SCRIPT RUN - Wrapper con Retry
+================================================================== */
+
+/**
+ * Wrapper per google.script.run con retry automatico
+ */
+class ScriptRunner {
+  constructor(maxRetries = APP_CONFIG.MAX_RETRIES) {
+    this.maxRetries = maxRetries;
+  }
+  
+  /**
+   * Esegue una funzione server-side con gestione retry
+   */
+  run(functionName, ...args) {
+    return new Promise((resolve, reject) => {
+      this._executeWithRetry(functionName, args, 0, resolve, reject);
+    });
+  }
+  
+  _executeWithRetry(functionName, args, attempt, resolve, reject) {
+    google.script.run
+      .withSuccessHandler(result => resolve(result))
+      .withFailureHandler(error => {
+        console.warn(`Tentativo ${attempt + 1}/${this.maxRetries} fallito per ${functionName}`);
+        
+        if (attempt < this.maxRetries - 1) {
+          // Retry con backoff esponenziale
+          const delay = Math.pow(2, attempt) * 1000;
+          setTimeout(() => {
+            this._executeWithRetry(functionName, args, attempt + 1, resolve, reject);
+          }, delay);
+        } else {
+          reject(error);
+        }
+      })
+      [functionName](...args);
+  }
+}
+
+// Istanza globale
+const scriptRunner = new ScriptRunner();
+
+/* ==================================================================
+   CACHE LATO CLIENT
+================================================================== */
+
+/**
+ * Cache semplice lato client con TTL
+ */
+class ClientCache {
+  constructor() {
+    this.cache = new Map();
+    this.timestamps = new Map();
+  }
+  
+  set(key, value, ttl = APP_CONFIG.CACHE_TTL) {
+    this.cache.set(key, value);
+    this.timestamps.set(key, Date.now() + ttl);
+  }
+  
+  get(key) {
+    const timestamp = this.timestamps.get(key);
+    if (!timestamp || Date.now() > timestamp) {
+      this.cache.delete(key);
+      this.timestamps.delete(key);
+      return null;
+    }
+    return this.cache.get(key);
+  }
+  
+  clear(key) {
+    if (key) {
+      this.cache.delete(key);
+      this.timestamps.delete(key);
+    } else {
+      this.cache.clear();
+      this.timestamps.clear();
+    }
+  }
+  
+  has(key) {
+    return this.get(key) !== null;
+  }
+}
+
+// Istanza globale
+const clientCache = new ClientCache();
+
+/* ==================================================================
+   INIZIALIZZAZIONE COMUNE
+================================================================== */
+
+/**
+ * Inizializza elementi comuni a tutte le pagine
+ */
+function initCommon() {
+  console.log('🚀 TeamLoad - Inizializzazione comune');
+  
+  // Setup navigazione
+  setupNavigation();
+  
+  // Carica email utente
+  google.script.run
+    .withSuccessHandler(email => {
+      const emailElement = document.getElementById('user-email');
+      if (emailElement) {
+        emailElement.textContent = email;
+      }
+    })
+    .withFailureHandler(error => {
+      console.error('Errore caricamento email utente:', error);
+    })
+    .getUserEmail();
+  
+  // Setup gestione click su overlay loader (previeni click durante caricamento)
+  const loader = document.getElementById('loader');
+  if (loader) {
+    loader.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    });
+  }
+  
+  // Aggiungi stili per animazioni
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    
+    .fade-in {
+      animation: fadeIn 0.3s ease-in;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    .loader-overlay {
+      transition: opacity 0.3s ease;
+    }
+  `;
+  document.head.appendChild(style);
+  
+  console.log('✅ Inizializzazione comune completata');
+}
+
+/* ==================================================================
+   AUTO-INIT
+================================================================== */
+
+// Esegui inizializzazione al caricamento DOM
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initCommon);
+} else {
+  initCommon();
+}
+</script>

@@ -1,0 +1,988 @@
+/* ==================================================================
+   TEAMLOAD - SISTEMA GESTIONE CARICO ATTIVITÀ
+   Versione V11 - Cancellazione + KPI Avanzati per Dashboard
+================================================================== */
+
+/* ==================================================================
+   COSTANTI GLOBALI
+================================================================== */
+const CONFIG = {
+  FOGLI: {
+    DB: "Database_Attività",
+    CONFIG: "Configurazione",
+    CARICO_GIORNALIERO: "Carico_Giornaliero",
+    WORKLOAD_TOTALE: "Workload_Totale"
+  },
+  ADMIN_EMAILS: [
+    "ariccardi@dymation.com",
+    "rcortone@dymation.com",
+    "ramato@dymation.com"
+  ],
+  GIORNI_CALENDARIO: 30,
+  ORE_GIORNO_STANDARD: 8,
+  ORE_VENERDI: 7,
+  SETTIMANE_WORKLOAD: 5,
+  MAX_READ_ROWS: 2000 
+};
+
+function getGiorniDefault(tipo) {
+  const t = normalizeString(tipo);
+  if (t === "sviluppo") return 60;
+  if (t === "progetto") return 45;
+  if (t === "gestione attività" || t === "fine-tuning") return 28; // 4 settimane
+  if (t === "studio") return 14;
+  return 1; // Default generico (es. sopralluogo)
+}
+
+/* ==================================================================
+   UTILITY FUNCTIONS
+================================================================== */
+const Cache = {
+  _data: {}, _ttl: {},
+  get(key, ttlSeconds = 300) {
+    const now = Date.now();
+    if (this._data[key] && this._ttl[key] > now) return this._data[key];
+    return null;
+  },
+  set(key, value, ttlSeconds = 300) {
+    this._data[key] = value;
+    this._ttl[key] = Date.now() + (ttlSeconds * 1000);
+  },
+  clear(key) { delete this._data[key]; delete this._ttl[key]; },
+  clearAll() { this._data = {}; this._ttl = {}; }
+};
+
+const Log = {
+  info(message, data) { Logger.log(`[INFO] ${message}${data ? ': ' + JSON.stringify(data) : ''}`); },
+  error(message, error) { Logger.log(`[ERROR] ${message}: ${error.message}\nStack: ${error.stack}`); },
+  warn(message, data) { Logger.log(`[WARN] ${message}${data ? ': ' + JSON.stringify(data) : ''}`); }
+};
+
+const Validator = {
+  isValidEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); },
+  isValidDate(date) { return date instanceof Date && !isNaN(date); },
+  isValidName(name) { return name && typeof name === 'string' && name.trim().length > 0; },
+  isValidDurata(durata) { const num = parseFloat(durata); return !isNaN(num) && num > 0; }
+};
+
+function normalizeString(str) {
+  if (!str) return '';
+  return str.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s\u00A0]+/g, ' ').trim().toLowerCase();
+}
+
+const DateHelper = {
+  addDays(date, days) { return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days); },
+  isWeekend(date) { const day = date.getDay(); return day === 0 || day === 6; },
+  isVenerdi(date) { return date.getDay() === 5; },
+  parseDate(value) {
+    if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+    return new Date(value);
+  },
+  getLunediSettimana(date) {
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(d.getFullYear(), d.getMonth(), diff);
+  }
+};
+
+function getDatiSafe(sheet) {
+  try {
+    // Ottimizzazione: usa getDataRange che prende solo l'area utilizzata
+    const dataRange = sheet.getDataRange();
+    const values = dataRange.getValues();
+    
+    if (values.length < 1) return { header: [], righe: [] };
+    
+    const header = values[0];
+    // Se c'è solo l'header, ritorna righe vuote, altrimenti tutto il resto
+    const righe = values.length > 1 ? values.slice(1) : [];
+    
+    return { header: header, righe: righe };
+  } catch (e) {
+    console.error(`Errore in getDatiSafe per ${sheet ? sheet.getName() : 'foglio sconosciuto'}`, e);
+    return { header: [], righe: [] };
+  }
+}
+
+/* ==================================================================
+   AUTHORIZATION & SESSION
+================================================================== */
+function isUserAdmin(email = null) {
+  const userEmail = (email || Session.getActiveUser().getEmail()).toLowerCase();
+  return CONFIG.ADMIN_EMAILS.includes(userEmail);
+}
+function getUserEmail() {
+  try { return Session.getActiveUser().getEmail(); }
+  catch(e) { Log.error("Errore recupero email utente", e); return "utente@dominio.com"; }
+}
+function requireAdmin() {
+  if (!isUserAdmin()) throw new Error("Accesso negato: questa operazione richiede privilegi di amministratore.");
+}
+
+/* ==================================================================
+   WEB APP - doGet
+================================================================== */
+function doGet(e) {
+  try {
+    const page = (e && e.parameter && e.parameter.page) ? e.parameter.page : 'dashboard';
+    const userEmail = Session.getActiveUser().getEmail();
+    const isAdmin = isUserAdmin(userEmail);
+    
+    const routes = {
+      'dashboard': { template: 'dashboard', title: 'Dashboard Carico Team', adminOnly: false },
+      'mie': { template: 'LeMieAttivita', title: 'Le Mie Attività', adminOnly: false },
+      'carico': { template: 'CaricoGiornaliero', title: 'Carico Giornaliero', adminOnly: false },
+      'team': { template: 'GestioneTeam', title: 'Gestione Team', adminOnly: false },
+      'config': { template: 'Configurazione', title: 'Configurazione', adminOnly: true }
+    };
+    const route = routes[page] || routes['dashboard'];
+    
+    if (route.adminOnly && !isAdmin) {
+      return HtmlService.createHtmlOutput(`<h1>Accesso Negato</h1>`).setTitle("Accesso Negato");
+    }
+    
+    const template = HtmlService.createTemplateFromFile(route.template);
+    template.scriptUrl = ScriptApp.getService().getUrl();
+    template.currentPage = page;
+    template.isAdmin = isAdmin;
+    template.userEmail = userEmail;
+    
+    const html = template.evaluate();
+    html.setTitle(route.title);
+    html.addMetaTag("viewport", "width=device-width, initial-scale=1");
+    return html;
+    
+  } catch (error) {
+    Log.error("Errore critico in doGet", error);
+    return HtmlService.createHtmlOutput(`<h1>Errore</h1>`).setTitle("Errore");
+  }
+}
+
+/* ==================================================================
+   CONFIGURAZIONE
+================================================================== */
+function getListaNomi() {
+  const cached = Cache.get('lista_nomi'); if (cached) return cached;
+  const foglio = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.CONFIG);
+  const { righe } = getDatiSafe(foglio);
+  const nomi = righe.map(r => r[0]).filter(nome => nome && nome.toString().trim().length > 0).map(nome => nome.toString().trim());
+  if (nomi.length === 0) throw new Error("Nessun utente trovato in Configurazione!");
+  Cache.set('lista_nomi', nomi);
+  return nomi;
+}
+
+function getClusterMap() {
+  const cached = Cache.get('cluster_map'); if (cached) return cached;
+  const foglio = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.CONFIG);
+  const { righe } = getDatiSafe(foglio);
+  const clusterMap = {};
+  righe.forEach(r => {
+    const tipo = r[2]; const label = r[3]; const valore = r[4];
+    if (tipo && label && (valore !== null && valore !== "")) {
+      const tipoKey = normalizeString(tipo);
+      if (!clusterMap[tipoKey]) clusterMap[tipoKey] = [];
+      clusterMap[tipoKey].push({ value: valore.toString(), label: label.toString().trim() });
+    }
+  });
+  Cache.set('cluster_map', clusterMap);
+  return clusterMap;
+}
+
+function getClusterInfo() {
+  const cached = Cache.get('cluster_info'); if (cached) return cached;
+  const foglio = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.CONFIG);
+  const { righe } = getDatiSafe(foglio);
+  const clusterInfo = {};
+  righe.forEach(r => {
+    const tipo = r[6]; const info = r[7];
+    if (tipo && info) clusterInfo[normalizeString(tipo)] = info.toString().trim();
+  });
+  Cache.set('cluster_info', clusterInfo);
+  return clusterInfo;
+}
+
+function getDatiPerForm() {
+  return { nomi: getListaNomi(), clusterMap: getClusterMap(), clusterInfo: getClusterInfo() };
+}
+
+/* ==================================================================
+   ATTIVITÀ - CRUD (Create, Read, Update, Delete)
+================================================================== */
+function aggiungiAttivitaDaForm(payload) {
+  try {
+    if (!Validator.isValidName(payload.nome)) throw new Error("Nome non valido");
+    if (!payload.tipo) throw new Error("Tipo attività non specificato");
+    
+    // Validazione Durata (accetta anche stringhe numeriche)
+    const durataVal = parseFloat(payload.durata);
+    if (isNaN(durataVal) || durataVal <= 0) throw new Error("Durata non valida");
+    
+    const dbSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.DB);
+    const inizio = new Date(payload.inizio);
+    let fine = payload.fine ? new Date(payload.fine) : null;
+    const tipo = normalizeString(payload.tipo);
+    
+    // Logica Default Data Fine (se non inserita)
+    if (!fine) {
+      const giorniDefault = getGiorniDefault(tipo); // Usa la tua funzione helper
+      fine = DateHelper.addDays(inizio, giorniDefault);
+    }
+    
+    const idAttivita = "TASK-" + new Date().getTime().toString(36);
+    
+    // Scrittura nel DB
+    dbSheet.appendRow([ 
+        payload.nome, 
+        payload.tipo, 
+        durataVal, 
+        inizio, 
+        fine || "", 
+        payload.note || "", 
+        idAttivita 
+    ]);
+
+    SpreadsheetApp.flush(); // Assicura che i dati siano scritti
+
+    // --- PUNTO CRITICO: AGGIORNARE TUTTO ---
+    // Questo pulisce la cache e ricalcola i grafici
+    aggiornaTutto(); 
+    
+    return `✅ Attività inserita con successo!`;
+  } catch (error) {
+    Log.error("Errore inserimento", error);
+    throw new Error("Errore inserimento: " + error.message);
+  }
+}
+
+function modificaAttivita(payload) {
+  try {
+    if (!payload.id) throw new Error("ID attività mancante.");
+    if (!Validator.isValidDurata(payload.durata)) throw new Error("Durata non valida.");
+    
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const dbSheet = ss.getSheetByName(CONFIG.FOGLI.DB);
+    const { header, righe } = getDatiSafe(dbSheet);
+    const idxID = header.findIndex(h => normalizeString(h) === "id");
+    
+    if (idxID === -1) throw new Error("Colonna ID non trovata.");
+    
+    let rowIndex = -1;
+    for (let i = 0; i < righe.length; i++) {
+      if (righe[i][idxID] && righe[i][idxID].toString() === payload.id.toString()) {
+        rowIndex = i + 2;
+        break;
+      }
+    }
+    
+    if (rowIndex === -1) throw new Error("Attività non trovata.");
+    
+    const inizio = new Date(payload.inizio);
+    let fine = payload.fine ? new Date(payload.fine) : null;
+    const durata = parseFloat(payload.durata);
+    const tipo = normalizeString(payload.tipo);
+    
+    if (!fine) {
+      const giorniStima = { "studio": 14, "progetto": 45, "fine-tuning": 28, "commissioning": durata, "sviluppo": 60, "gestione attività": 28 };
+      const giorni = tipo === "commissioning" ? durata : giorniStima[tipo];
+      if (giorni) fine = DateHelper.addDays(inizio, giorni);
+    }
+    
+    const colMap = {};
+    header.forEach((h, i) => colMap[normalizeString(h)] = i + 1);
+    
+    if (colMap["durata"]) dbSheet.getRange(rowIndex, colMap["durata"]).setValue(durata);
+    if (colMap["data inizio"]) dbSheet.getRange(rowIndex, colMap["data inizio"]).setValue(inizio);
+    if (colMap["data fine"]) dbSheet.getRange(rowIndex, colMap["data fine"]).setValue(fine || "");
+    if (colMap["note"]) dbSheet.getRange(rowIndex, colMap["note"]).setValue(payload.note || "");
+    
+    SpreadsheetApp.flush();
+    Cache.clearAll();
+    aggiornaTutto();
+    return "✅ Attività aggiornata con successo!";
+  } catch (error) {
+    Log.error("Errore modifica", error);
+    throw error;
+  }
+}
+
+// *** FUNZIONE AGGIUNTA: Cancellazione ***
+function cancellaAttivita(id) {
+  try {
+    if (!id) throw new Error("ID mancante.");
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const dbSheet = ss.getSheetByName(CONFIG.FOGLI.DB);
+    const { header, righe } = getDatiSafe(dbSheet);
+    const idxID = header.findIndex(h => normalizeString(h) === "id");
+    
+    if (idxID === -1) throw new Error("Colonna ID non trovata.");
+    
+    let rowIndex = -1;
+    for (let i = 0; i < righe.length; i++) {
+      if (righe[i][idxID] && righe[i][idxID].toString() === id.toString()) {
+        rowIndex = i + 2;
+        break;
+      }
+    }
+    
+    if (rowIndex === -1) throw new Error("Attività non trovata.");
+    
+    dbSheet.deleteRow(rowIndex);
+    SpreadsheetApp.flush();
+    Cache.clearAll();
+    aggiornaTutto();
+    return "🗑️ Attività eliminata correttamente.";
+  } catch(e) {
+    Log.error("Errore cancellazione", e);
+    throw e;
+  }
+}
+
+/* ==================================================================
+   DASHBOARD - KPI & Grafici (POTENZIATA)
+================================================================== */
+function caricaDatiPerDashboard() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'DASHBOARD_DATA_V1'; // Chiave univoca
+  const cached = cache.get(cacheKey);
+
+  // Se ho i dati in cache, li restituisco subito (VELOCISSIMO)
+  if (cached) {
+    return JSON.parse(cached);
+  }
+
+  // --- Se non sono in cache, eseguo il calcolo originale ---
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { header: hTot, righe: rTot } = getDatiSafe(ss.getSheetByName(CONFIG.FOGLI.WORKLOAD_TOTALE));
+  const { header: hDb, righe: rDb } = getDatiSafe(ss.getSheetByName(CONFIG.FOGLI.DB));
+
+  // Workload Team
+  const workload = rTot.map(r => {
+      const u = { nome: r[0], settimane: [] };
+      for(let i=1; i<hTot.length; i++) u.settimane.push({ label: hTot[i], fte: r[i] || 0 });
+      return u;
+  });
+
+  // Statistiche Attività (AGGIORNATO CON CALCOLO REALE)
+  const stats = {};
+  const idxT = hDb.findIndex(h => normalizeString(h) === "tipo attivita");
+  const idxD = hDb.findIndex(h => normalizeString(h) === "durata");
+  const idxIni = hDb.findIndex(h => normalizeString(h) === "data inizio");
+  const idxFin = hDb.findIndex(h => normalizeString(h) === "data fine");
+
+  if(idxT !== -1) {
+      rDb.forEach(r => {
+          const tipo = r[idxT] || "N/D";
+          const durataInput = r[idxD];
+          const inizio = r[idxIni];
+          const fine = r[idxFin];
+
+          // USA LA NUOVA FUNZIONE DI CALCOLO
+          const oreReali = calcolaEffortReale(tipo, durataInput, inizio, fine);
+          
+          if (!stats[tipo]) stats[tipo] = { count: 0, effort: 0 };
+          stats[tipo].count++;
+          stats[tipo].effort += oreReali; // Somma ore reali, non l'input grezzo
+      });
+  }
+  
+const kpiData = Object.entries(stats).map(([label, obj]) => ({
+    label: label,
+    count: obj.count,
+    effort: Math.round(obj.effort), // Arrotonda
+    avg: obj.count > 0 ? Math.round(obj.effort / obj.count) : 0
+  }));
+
+  const result = { workload, kpi: kpiData };
+
+  // Salvo in cache per 600 secondi (10 minuti)
+  // Apps Script ha un limite di 100KB per cache, dato che inviamo JSON testo, solitamente basta.
+  try {
+    cache.put(cacheKey, JSON.stringify(result), 600); 
+  } catch(e) {
+    console.log("Dati troppo grandi per la cache, continuo senza.");
+  }
+
+  return result;
+}
+
+/* ==================================================================
+   CALCOLO - Logica Core
+================================================================== */
+function aggiornaTutto() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const now = Date.now().toString();
+    
+    // 1. PULIZIA CACHE (Versione Corretta)
+    // Rimuoviamo sia la vecchia che la nuova chiave per sicurezza
+    cache.remove('DASHBOARD_DATA_V1'); 
+    cache.remove('DASHBOARD_DATA_V2'); 
+    
+    // 2. AGGIORNA SEMAFORO (Per le "Mie Attività")
+    cache.put('DB_LAST_UPDATE', now, 21600);
+    
+    // 3. RICALCOLO
+    generaCaricoGiornaliero();
+    aggiornaWorkloadTotale();
+    
+    return "Aggiornamento completato"; // Utile per debug
+  } catch (error) {
+    console.error("Errore aggiornamento", error);
+    throw new Error("Errore aggiornamento: " + error.message);
+  }
+}
+
+/* ==================================================================
+   GENERAZIONE CALENDARIO (Il Motore Logico Completo)
+   - Logica A/B/C per i Cluster
+   - Distribuzione Smart
+   - Regola del Mercoledì (+0.1)
+================================================================== */
+function generaCaricoGiornaliero() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const timezone = ss.getSpreadsheetTimeZone();
+    const foglioCarico = ss.getSheetByName(CONFIG.FOGLI.CARICO_GIORNALIERO);
+    const dbSheet = ss.getSheetByName(CONFIG.FOGLI.DB);
+    
+    // Setup Date
+    const adesso = new Date();
+    const oggiFormatted = Utilities.formatDate(adesso, timezone, "yyyy-MM-dd");
+    const [anno, mese, giorno] = oggiFormatted.split('-').map(Number);
+    const oggiLocale = new Date(anno, mese - 1, giorno);
+    
+    // 1. Prepara Intestazioni (Utenti)
+    const utenti = getListaNomi();
+    
+    // Pulisce il foglio mantenendo la struttura se serve
+    if (foglioCarico.getLastColumn() > 1) {
+        foglioCarico.getRange(1, 2, 1, foglioCarico.getLastColumn()).clearContent();
+    }
+    
+    foglioCarico.getRange(1, 1).setValue("Data");
+    foglioCarico.getRange(1, 2, 1, utenti.length).setValues([utenti]).setFontWeight("bold");
+    
+    const nomiMappa = {};
+    utenti.forEach(u => nomiMappa[normalizeString(u)] = u);
+    
+    // 2. Genera Calendario (Righe)
+    const calendario = [];
+    for (let i = 0; i < CONFIG.GIORNI_CALENDARIO; i++) {
+      const giorno = DateHelper.addDays(oggiLocale, i);
+      const dataStr = Utilities.formatDate(giorno, timezone, "yyyy-MM-dd");
+      calendario.push({ data: giorno, dataStr: dataStr });
+    }
+    
+    // Scrivi date nella colonna A
+    const dateValues = calendario.map(({ data }) => [data]);
+    // Pulisci vecchie date
+    if (foglioCarico.getLastRow() > 1) {
+        foglioCarico.getRange(2, 1, foglioCarico.getLastRow(), 1).clearContent();
+    }
+    foglioCarico.getRange(2, 1, calendario.length, 1).setValues(dateValues);
+    
+    // 3. Inizializza Matrice Carico a 0
+    const carico = {};
+    calendario.forEach(({ dataStr }) => {
+      carico[dataStr] = {};
+      utenti.forEach(u => carico[dataStr][u] = 0);
+    });
+
+    // --- FUNZIONE DI DISTRIBUZIONE INTERNA ---
+    // Spalma le ore totali sui giorni attivi in modo intelligente
+    function distribuisciCaricoSmart(giorniAttivi, totaleOre, nomeUtente) {
+      if (giorniAttivi.length === 0 || totaleOre <= 0) return;
+
+      const caricoPerGiorno = {};
+      let capacitaTotalePeriodo = 0;
+
+      // Analizza capacità residua per ogni giorno
+      giorniAttivi.forEach(d => {
+        const dataStr = Utilities.formatDate(d, timezone, "yyyy-MM-dd");
+        // Se il giorno è fuori dal calendario visualizzato, lo ignoriamo
+        if (!carico[dataStr]) return;
+
+        const caricoAttuale = carico[dataStr][nomeUtente] || 0;
+        const oreMassime = DateHelper.isVenerdi(d) ? CONFIG.ORE_VENERDI : CONFIG.ORE_GIORNO_STANDARD;
+        const capacitaResidua = Math.max(0, 1 - caricoAttuale); 
+        
+        caricoPerGiorno[dataStr] = { 
+          oreMassime, 
+          capacitaResidua 
+        };
+        capacitaTotalePeriodo += (capacitaResidua * oreMassime);
+      });
+
+      let oreDaDistribuire = totaleOre;
+      
+      // A. Distribuzione Proporzionale (riempie dove c'è spazio)
+      if (capacitaTotalePeriodo > 0) {
+        // Ordina i giorni per riempire prima quelli più liberi (opzionale, ma aiuta)
+        const giorniOrdinati = Object.entries(caricoPerGiorno).sort((a, b) => b[1].capacitaResidua - a[1].capacitaResidua);
+
+        giorniOrdinati.forEach(([dataStr, info]) => {
+          if (oreDaDistribuire <= 0.01) return;
+          
+          const spazioOre = info.capacitaResidua * info.oreMassime;
+          // Quota parte
+          let oreAssegnate = (spazioOre / capacitaTotalePeriodo) * totaleOre;
+          
+          // Non superare il massimale del giorno né le ore rimaste
+          oreAssegnate = Math.min(oreAssegnate, spazioOre, oreDaDistribuire);
+          
+          if (oreAssegnate > 0) {
+            const fteAgg = oreAssegnate / info.oreMassime;
+            carico[dataStr][nomeUtente] += fteAgg;
+            oreDaDistribuire -= oreAssegnate;
+          }
+        });
+      }
+
+      // B. Overflow (se avanza ancora carico, spalmalo ovunque)
+      if (oreDaDistribuire > 0.01) {
+        const giorniDisponibili = Object.keys(caricoPerGiorno);
+        if (giorniDisponibili.length > 0) {
+           const oreExtraPerGiorno = oreDaDistribuire / giorniDisponibili.length;
+           giorniDisponibili.forEach(dataStr => {
+             const info = caricoPerGiorno[dataStr];
+             const fteExtra = oreExtraPerGiorno / info.oreMassime;
+             carico[dataStr][nomeUtente] += fteExtra;
+           });
+        }
+      }
+    }
+
+    // 4. LETTURA DB E CALCOLO (Il Cuore Logico)
+    const { header, righe } = getDatiSafe(dbSheet);
+    
+    if (righe.length > 0) {
+      const idx = {};
+      header.forEach((h, i) => idx[normalizeString(h)] = i);
+
+      if (idx["nome"] !== undefined && idx["tipo attivita"] !== undefined) {
+        
+        righe.forEach(r => {
+           try {
+             const nome = (r[idx["nome"]] || "").toString().trim();
+             const tipo = normalizeString(r[idx["tipo attivita"]] || "");
+             const durata = parseFloat(r[idx["durata"]]);
+             const inizio = r[idx["data inizio"]] ? DateHelper.parseDate(r[idx["data inizio"]]) : null;
+             const fine = r[idx["data fine"]] ? DateHelper.parseDate(r[idx["data fine"]]) : null;
+             
+             if (!nome || !tipo || isNaN(durata) || !inizio) return;
+             const nomeCorretto = nomiMappa[normalizeString(nome)];
+             if (!nomeCorretto) return; 
+
+             // --- CALCOLO GIORNI E ORE ---
+             let giorniAttivi = [];
+             let totOre = 0;
+
+             // LOGICA A: INPUT = ORE TOTALI 
+             // (Sviluppo, Progetto, Studio, Gestione, Sopralluogo)
+             if (["sviluppo", "progetto", "studio", "gestione attività", "sopralluogo"].includes(tipo)) {
+                 let dataLimite;
+                 if (fine) {
+                     dataLimite = fine;
+                 } else {
+                     // Helper per i default se manca la fine
+                     dataLimite = DateHelper.addDays(inizio, getGiorniDefault(tipo));
+                 }
+                 
+                 for (let d = new Date(inizio); d <= dataLimite; d = DateHelper.addDays(d, 1)) {
+                     if (!DateHelper.isWeekend(d)) giorniAttivi.push(new Date(d));
+                 }
+                 // Qui il totale è ESATTAMENTE l'input (es. 40 ore)
+                 totOre = durata; 
+             }
+
+             // LOGICA B: INPUT = GIORNI (Commissioning)
+             else if (tipo === "commissioning") {
+                 let d = new Date(inizio);
+                 let giorniDaCoprire = durata; 
+                 
+                 // Trova i primi N giorni lavorativi
+                 while (giorniAttivi.length < giorniDaCoprire) {
+                     if (!DateHelper.isWeekend(d)) giorniAttivi.push(new Date(d));
+                     d = DateHelper.addDays(d, 1);
+                     if (giorniAttivi.length > 100) break; 
+                 }
+                 totOre = giorniAttivi.length * 8; 
+             }
+
+             // LOGICA C: INPUT = ORE/GIORNO (Fine-tuning)
+             else if (tipo === "fine-tuning") {
+                 let dataLimite;
+                 if (fine) {
+                     dataLimite = fine;
+                 } else {
+                     dataLimite = DateHelper.addDays(inizio, getGiorniDefault(tipo));
+                 }
+
+                 for (let d = new Date(inizio); d <= dataLimite; d = DateHelper.addDays(d, 1)) {
+                     if (!DateHelper.isWeekend(d)) giorniAttivi.push(new Date(d));
+                 }
+                 // Moltiplica l'intensità (ore/giorno) per i giorni reali
+                 totOre = durata * giorniAttivi.length; 
+             }
+
+             // ESEGUI DISTRIBUZIONE
+             if (giorniAttivi.length > 0) {
+                distribuisciCaricoSmart(giorniAttivi, totOre, nomeCorretto);
+             }
+
+           } catch(e) { Log.error("Errore elaborazione riga", e); }
+        });
+      }
+    }
+
+    // 5. REGOLA DEL MERCOLEDÌ (+10% Carico)
+    // Aggiungiamo 0.1 FTE a tutti nel giorno 3 (Mercoledì)
+    calendario.forEach(({ data, dataStr }) => {
+      if (data.getDay() === 3 && !DateHelper.isWeekend(data)) {
+        utenti.forEach(u => { 
+            if (carico[dataStr][u] !== undefined) {
+                carico[dataStr][u] += 0.1; 
+            }
+        });
+      }
+    });
+
+    // 6. Output su Foglio (Colorazione e Scrittura)
+    // Pulizia area dati
+    if (foglioCarico.getLastRow() > 1 && foglioCarico.getLastColumn() > 1) {
+        foglioCarico.getRange(2, 2, foglioCarico.getLastRow() - 1, foglioCarico.getLastColumn() - 1).clear();
+    }
+    
+    const outVals = [];
+    const outCols = [];
+    
+    calendario.forEach(({ data, dataStr }) => {
+        const rowVals = [];
+        const rowCols = [];
+        const isW = DateHelper.isWeekend(data);
+        
+        utenti.forEach(u => {
+            const v = carico[dataStr][u];
+            
+            // Valore (arrotondato)
+            rowVals.push(v > 0.01 ? Math.round(v*100)/100 : "");
+            
+            // Colore (FTE)
+            if (isW) {
+                rowCols.push("#f3f4f6"); // Weekend
+            } else if (v > 1) {
+                rowCols.push("#fee2e2"); // Overload (>100%)
+            } else if (v > 0 && v < 0.5) {
+                rowCols.push("#fef3c7"); // Underload (<50%)
+            } else {
+                rowCols.push(null); // OK
+            }
+        });
+        outVals.push(rowVals);
+        outCols.push(rowCols);
+    });
+    
+    if (outVals.length > 0) {
+        const range = foglioCarico.getRange(2, 2, outVals.length, utenti.length);
+        range.setValues(outVals);
+        range.setBackgrounds(outCols);
+    }
+    
+  } catch (error) {
+    Log.error("Errore generaCarico", error);
+    throw error;
+  }
+}
+
+function aggiornaWorkloadTotale() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const timezone = ss.getSpreadsheetTimeZone();
+    const foglioCarico = ss.getSheetByName(CONFIG.FOGLI.CARICO_GIORNALIERO);
+    let foglioTotale = ss.getSheetByName(CONFIG.FOGLI.WORKLOAD_TOTALE);
+    
+    const { header: hCarico, righe: rCarico } = getDatiSafe(foglioCarico);
+    
+    if (rCarico.length === 0) { foglioTotale.clear(); return; }
+    
+    const utenti = hCarico.slice(1).filter(String);
+    const giorni = rCarico.map(r => r[0]).filter(d => d instanceof Date);
+    const vals = rCarico.map(r => r.slice(1));
+    
+    const today = new Date();
+    const lunedi = DateHelper.getLunediSettimana(today);
+    const weeks = [];
+    for(let i=0; i<CONFIG.SETTIMANE_WORKLOAD; i++) {
+        const start = DateHelper.addDays(lunedi, i*7);
+        const end = DateHelper.addDays(start, 6);
+        weeks.push({ start, end, label: `${Utilities.formatDate(start, timezone, "dd MMM")} – ${Utilities.formatDate(end, timezone, "dd MMM")}` });
+    }
+    
+    const results = utenti.map(() => Array(weeks.length).fill(0));
+    
+    for(let r=0; r<giorni.length; r++) {
+        const g = giorni[r];
+        if(DateHelper.isWeekend(g)) continue;
+        for(let w=0; w<weeks.length; w++) {
+            if(g >= weeks[w].start && g <= weeks[w].end) {
+                for(let c=0; c<utenti.length; c++) {
+                    const val = vals[r][c];
+                    if(typeof val === 'number') results[c][w] += val;
+                }
+            }
+        }
+    }
+    
+    const out = utenti.map((n, i) => [n, ...results[i].map(s => Math.round((s/5)*100)/100)]);
+    const hRow = ["Nome", ...weeks.map(w => w.label)];
+    
+    foglioTotale.clear();
+    foglioTotale.getRange(1, 1, 1, hRow.length).setValues([hRow]).setFontWeight("bold");
+    if(out.length > 0) {
+        const cols = out.map(r => {
+            const cr = [null];
+            for(let i=1; i<r.length; i++) {
+                const v = r[i];
+                if(v > 1.2) cr.push("#ff9999");
+                else if(v > 1) cr.push("#ffcccc");
+                else if(v > 0 && v < 0.5) cr.push("#fff2cc");
+                else cr.push(null);
+            }
+            return cr;
+        });
+        foglioTotale.getRange(2, 1, out.length, out[0].length).setValues(out).setBackgrounds(cols);
+    }
+    
+    foglioTotale.autoResizeColumn(1);
+    for (let i = 2; i <= hRow.length; i++) foglioTotale.setColumnWidth(i, 120);
+    
+  } catch (e) { Log.error("Err workload", e); }
+}
+
+/* ==================================================================
+   PAGINE (Dashboard, Mie Attività, ecc)
+================================================================== */
+function getDatiCaricoGiornaliero() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const timezone = ss.getSpreadsheetTimeZone();
+  const { header, righe } = getDatiSafe(ss.getSheetByName(CONFIG.FOGLI.CARICO_GIORNALIERO));
+  
+  if(righe.length === 0) return { headers: [], righe: [] };
+  
+  const validH = header.slice(1).filter(String);
+  const hMap = {};
+  validH.forEach(h => hMap[h] = header.indexOf(h));
+  
+  const out = righe.map(r => {
+      const d = r[0];
+      if(!(d instanceof Date)) return null;
+      const vals = {};
+      validH.forEach(h => vals[h] = r[hMap[h]] || 0);
+      return {
+          dataLabel: Utilities.formatDate(d, timezone, "EEE dd MMM"),
+          isWeekend: (d.getDay()===0 || d.getDay()===6),
+          valori: vals
+      };
+  }).filter(r => r!==null);
+  
+  return { headers: validH, righe: out };
+}
+
+function getMioNome() {
+  const email = Session.getActiveUser().getEmail().toLowerCase();
+  const cacheKey = `USER_NAME_${email}`;
+  
+  // Tenta di recuperare il nome dalla memoria veloce
+  const cached = CacheService.getScriptCache().get(cacheKey);
+  if (cached) return cached;
+
+  // Mappatura statica per admin (opzionale ma istantanea)
+  const adminMap = {
+      "ariccardi@dymation.com": "Andrea Riccardi",
+      "rcortone@dymation.com": "Roberto Cortone",
+      "ramato@dymation.com": "Luca Amato"
+  };
+  
+  if(adminMap[email]) {
+     // Salva in memoria per 1 ora (3600 secondi)
+     CacheService.getScriptCache().put(cacheKey, adminMap[email], 3600); 
+     return adminMap[email];
+  }
+  
+  // Se non è admin, cerca nel foglio Configurazione (LENTO, ma si fa una volta sola)
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.FOGLI.CONFIG);
+  // NOTA: Qui usiamo la tua getDatiSafe ottimizzata
+  const { righe } = getDatiSafe(sheet); 
+  
+  const match = righe.find(r => r[1] && r[1].toString().trim().toLowerCase() === email);
+  const nomeTrovato = match ? match[0] : null;
+  
+  if (nomeTrovato) {
+    CacheService.getScriptCache().put(cacheKey, nomeTrovato, 3600);
+  }
+  
+  return nomeTrovato;
+}
+
+function getMieAttivita() {
+  const nome = getMioNome();
+  if(!nome) return [];
+
+  const cache = CacheService.getScriptCache();
+  const email = Session.getActiveUser().getEmail();
+  const cacheKey = `MY_TASKS_${email}`; 
+  
+  // 1. Recuperiamo i dati in cache e il semaforo globale
+  const cachedData = cache.get(cacheKey);
+  const lastDbUpdate = cache.get('DB_LAST_UPDATE') || "0"; 
+
+  // 2. VERIFICA INTELLIGENTE:
+  if (cachedData) {
+    const parsed = JSON.parse(cachedData);
+    if (parsed.timestamp >= parseInt(lastDbUpdate)) {
+      return parsed.tasks; 
+    }
+  }
+
+  // 3. Se siamo qui, dobbiamo leggere dal foglio (Slow Path)
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const dbSheet = ss.getSheetByName(CONFIG.FOGLI.DB);
+  const { header, righe } = getDatiSafe(dbSheet);
+  
+  const idx = {};
+  header.forEach((h, i) => idx[normalizeString(h)] = i);
+  
+  if(idx["nome"] === undefined) return [];
+
+  const tasks = [];
+  const nNorm = normalizeString(nome);
+  
+  righe.forEach(r => {
+      if(normalizeString(r[idx["nome"]]) === nNorm) {
+          const ini = r[idx["data inizio"]];
+          const fin = r[idx["data fine"]];
+          const tipo = r[idx["tipo attivita"]]; // Recuperiamo il tipo
+          const durata = r[idx["durata"]];      // Recuperiamo la durata grezza
+          
+          // Gestione sicura delle date
+          const dataInizio = (ini instanceof Date) ? ini : new Date(ini);
+          const dataFine = fin ? ((fin instanceof Date) ? fin : new Date(fin)) : null;
+
+          // --- MODIFICA FONDAMENTALE: CALCOLO ORE REALI ---
+          // Usiamo la funzione helper per trasformare "5 giorni" in "40 ore"
+          const oreTotali = calcolaEffortReale(tipo, durata, ini, fin);
+
+          tasks.push({
+              id: r[idx["id"]],
+              tipo: tipo,
+              durata: durata, // Mantieni l'input originale per visualizzazione (es. "5")
+              effortTotale: oreTotali, // NUOVO CAMPO: Ore Calcolate (es. "40")
+              inizio: dataInizio.toISOString(),
+              fine: dataFine ? dataFine.toISOString() : null,
+              note: r[idx["note"]] || ""
+          });
+      }
+  });
+  
+  tasks.sort((a,b) => (a.inizio > b.inizio ? 1 : -1));
+
+  // 4. SALVIAMO IN MEMORIA
+  const payload = {
+    timestamp: Date.now(),
+    tasks: tasks
+  };
+  
+  try {
+    cache.put(cacheKey, JSON.stringify(payload), 600); 
+  } catch(e) {
+    console.log("Cache piena o dati troppo grandi, salto il caching.");
+  }
+
+  return tasks;
+}
+
+/* ==================================================================
+   ADMIN FUNCTIONS (Config & Team)
+================================================================== */
+function getConfigData() {
+  const { righe } = getDatiSafe(SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.CONFIG));
+  const map = righe.map(r => ({ tipo: r[2], label: r[3], valore: r[4] })).filter(x => x.tipo).map(x => ({tipo: x.tipo.toString(), label: x.label.toString(), valore: x.valore.toString()}));
+  const info = righe.map(r => ({ tipo: r[6], info: r[7] })).filter(x => x.tipo).map(x => ({tipo: x.tipo.toString(), info: x.info.toString()}));
+  return { clusterMap: map, clusterInfo: info };
+}
+
+function saveConfigData(section, data) {
+  requireAdmin();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.FOGLI.CONFIG);
+  
+  const maxRow = Math.max(sheet.getLastRow(), 200); 
+  
+  if(section === 'clusterMap') {
+      sheet.getRange(2, 3, maxRow, 3).clearContent();
+      if(data.length) sheet.getRange(2, 3, data.length, 3).setValues(data.map(x => [x.tipo, x.label, x.valore]));
+  } else {
+      sheet.getRange(2, 7, maxRow, 2).clearContent();
+      if(data.length) sheet.getRange(2, 7, data.length, 2).setValues(data.map(x => [x.tipo, x.info]));
+  }
+  return "Salvataggio completato";
+}
+
+function aggiungiNuovoUtente(nome) {
+  requireAdmin();
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.CONFIG);
+  const lastRow = sheet.getRange("A:A").getValues().filter(String).length + 1;
+  sheet.getRange(lastRow + 1, 1).setValue(nome);
+  Cache.clearAll();
+  aggiornaTutto();
+  return "Utente aggiunto";
+}
+
+function rimuoviUtente(nome) {
+  requireAdmin();
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.FOGLI.CONFIG);
+  const { righe } = getDatiSafe(sheet);
+  const idx = righe.findIndex(r => normalizeString(r[0]) === normalizeString(nome));
+  if(idx !== -1) {
+      sheet.deleteRow(idx + 2);
+      Cache.clearAll();
+      aggiornaTutto();
+      return "Utente rimosso";
+  }
+  throw new Error("Utente non trovato");
+}
+
+/* ==================================================================
+   HELPER CALCOLO ORE (Centralizzato)
+================================================================== */
+function calcolaEffortReale(tipo, durataInput, dataInizio, dataFine) {
+  if (!tipo) return 0;
+  const t = normalizeString(tipo);
+  const val = parseFloat(durataInput) || 0;
+  
+  // CASO 1: COMMISSIONING (Input = Giorni)
+  // Totale = Giorni * 8 ore.
+  if (t === "commissioning") {
+     return val * 8; 
+  }
+
+  // CASO 2: FINE-TUNING (Input = Ore/Giorno)
+  // Totale = Ore/Giorno * Giorni Lavorativi Reali
+  if (t === "fine-tuning") {
+     const inizio = new Date(dataInizio);
+     const fine = dataFine ? new Date(dataFine) : DateHelper.addDays(inizio, getGiorniDefault(t));
+     
+     let giorniLav = 0;
+     for (let d = new Date(inizio); d <= fine; d = DateHelper.addDays(d, 1)) {
+       if (!DateHelper.isWeekend(d)) giorniLav++;
+     }
+     return val * giorniLav;
+  }
+
+  // CASO 3: TUTTI GLI ALTRI (Input = Totale Assoluto)
+  // Sviluppo, Progetto, Studio, Gestione, Sopralluogo.
+  // Se scrivo 40, sono 40 ore. Fine della storia.
+  return val;
+}

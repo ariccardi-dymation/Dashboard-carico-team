@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carico Giornaliero</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp" rel="stylesheet">
+
+    <style>
+        :root {
+            --color-primary: #1a73e8;
+            --color-danger: #d32f2f;
+            --color-success: #388e3c;
+            --color-warning: #f9a825;
+            --color-white: #ffffff;
+            --color-light: #f8f9fa;
+            --color-dark: #343a40;
+            --color-grey: #6c757d;
+            --color-light-grey: #dee2e6;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            --border-radius: 8px;
+            --transition: all 0.3s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--color-light);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .container { display: flex; width: 100%; }
+
+        /* Sidebar */
+        aside {
+            width: 260px;
+            background: var(--color-dark);
+            color: var(--color-light);
+            padding: 20px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        aside .logo {
+            font-size: 1.8rem;
+            font-weight: 700;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #495057;
+            text-align: center;
+        }
+
+        aside .logo .material-icons-sharp { vertical-align: middle; font-size: 2rem; }
+
+        aside nav {
+            flex-grow: 1;
+            margin-top: 30px;
+            overflow-y: auto;
+        }
+
+        aside nav a {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px 20px;
+            text-decoration: none;
+            color: var(--color-light-grey);
+            border-radius: var(--border-radius);
+            margin-bottom: 10px;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+
+        aside nav a:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--color-white);
+            transform: translateX(5px);
+        }
+
+        aside nav a.active {
+            background: rgba(26, 115, 232, 0.3);
+            color: var(--color-white);
+        }
+
+        aside nav a .material-icons-sharp { font-size: 20px; }
+
+        aside .profile {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #495057;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+
+        /* Main Content */
+        main {
+            flex-grow: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        main h1 {
+            font-size: 2rem;
+            color: var(--color-dark);
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card {
+            background: var(--color-white);
+            padding: 25px;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Tabella */
+        .daily-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+
+        .daily-table th,
+        .daily-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--color-light-grey);
+            white-space: nowrap;
+        }
+
+        .daily-table th {
+            background: var(--color-light);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            color: var(--color-grey);
+            position: sticky;
+            top: 0;
+            font-weight: 600;
+        }
+
+        .daily-table td:first-child {
+            font-weight: 600;
+            color: var(--color-dark);
+            min-width: 150px;
+        }
+
+        .daily-table td {
+            font-size: 0.95rem;
+            text-align: center;
+        }
+
+        /* FTE Cells */
+        .fte-cell {
+            padding: 8px !important;
+            font-weight: 600;
+            border-radius: 4px;
+        }
+
+        .fte-overload {
+            background: #ffcccc;
+            color: var(--color-danger);
+        }
+
+        .fte-underload {
+            background: #fff2cc;
+            color: var(--color-warning);
+        }
+
+        .fte-weekend {
+            background: #f0f0f0;
+            color: var(--color-grey);
+        }
+
+        .fte-ok {
+            color: var(--color-grey);
+        }
+
+        /* Loader */
+        .loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .loader {
+            border: 8px solid var(--color-light-grey);
+            border-top: 8px solid var(--color-primary);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--color-grey);
+        }
+
+        .empty-state .material-icons-sharp {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container { flex-direction: column; }
+            aside { width: 100%; height: auto; position: relative; }
+            main { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="loader-overlay" id="loader">
+        <div class="loader"></div>
+    </div>
+
+    <div class="container">
+        <aside>
+            <div class="logo">
+                <span class="material-icons-sharp">insights</span> TeamLoad
+            </div>
+
+            <nav>
+                <a href="#" id="nav-dashboard" class="<?!= currentPage === 'dashboard' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">dashboard</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" id="nav-mie" class="<?!= currentPage === 'mie' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">assignment_ind</span>
+                    <span>Le Mie Attività</span>
+                </a>
+                <a href="#" id="nav-carico" class="<?!= currentPage === 'carico' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">calendar_month</span>
+                    <span>Carico Giornaliero</span>
+                </a>
+                <a href="#" id="nav-team" class="<?!= currentPage === 'team' ? 'active' : '' ?>">
+                    <span class="material-icons-sharp">people</span>
+                    <span>Gestione Team</span>
+                </a>
+
+                <? if (isAdmin) { ?>
+                    <a href="#" id="nav-config" class="<?!= currentPage === 'config' ? 'active' : '' ?>">
+                        <span class="material-icons-sharp">settings</span>
+                        <span>Configurazione</span>
+                    </a>
+                <? } ?>
+            </nav>
+
+            <div class="profile">
+                <span class="material-icons-sharp" style="font-size: 1.2rem;">account_circle</span>
+                <br>
+                <span id="user-email">Caricamento...</span>
+            </div>
+        </aside>
+
+        <main>
+            <h1>
+                <span class="material-icons-sharp">calendar_month</span>
+                Carico Giornaliero Dettagliato
+            </h1>
+
+            <div class="card">
+                <table class="daily-table">
+                    <thead>
+                        <tr id="daily-table-header">
+                            <th>Data</th>
+                        </tr>
+                    </thead>
+                    <tbody id="daily-table-body">
+                        <tr>
+                            <td colspan="99" class="empty-state">
+                                <span class="material-icons-sharp">schedule</span>
+                                <br>Caricamento dati...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Inietta URL script dal server
+        window.APP_SCRIPT_URL = "<?!= scriptUrl ?>";
+
+        const tableHeader = document.getElementById('daily-table-header');
+        const tableBody = document.getElementById('daily-table-body');
+
+        /* =======================================
+           CARICA DATI GIORNALIERI
+        ======================================= */
+        async function caricaDatiGiornalieri() {
+            toggleLoader(true);
+            try {
+                const data = await scriptRunner.run('getDatiCaricoGiornaliero');
+                popolaTabellaGiornaliera(data);
+                toggleLoader(false);
+            } catch (error) {
+                handleError(error, 'Caricamento Carico Giornaliero');
+            }
+        }
+
+        function popolaTabellaGiornaliera(data) {
+            const { headers, righe } = data;
+
+            tableHeader.innerHTML = "<th>Data</th>";
+            tableBody.innerHTML = "";
+
+            if (!headers || headers.length === 0 || !righe || righe.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="99" class="empty-state">
+                            <span class="material-icons-sharp">inbox</span>
+                            <br>Nessun dato disponibile. Esegui un inserimento dalla Dashboard.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            // Popola intestazioni (nomi utenti)
+            headers.forEach(nome => {
+                tableHeader.innerHTML += `<th>${escapeHtml(nome)}</th>`;
+            });
+
+            // Popola righe (giorni)
+            righe.forEach(riga => {
+                const tr = document.createElement("tr");
+                let rowHtml = `<td>${escapeHtml(riga.dataLabel)}</td>`;
+
+                headers.forEach(nome => {
+                    const fte = (riga.valori && riga.valori[nome] !== undefined) ? riga.valori[nome] : 0;
+                    let classe = "fte-ok";
+                    let valoreMostrato = '-';
+
+                    if (riga.isWeekend) {
+                        classe = "fte-weekend";
+                        valoreMostrato = "WE";
+                    } else if (fte > 1) {
+                        classe = "fte-overload";
+                        valoreMostrato = formattaFTE(fte);
+                    } else if (fte > 0 && fte < 0.3) {
+                        classe = "fte-underload";
+                        valoreMostrato = formattaFTE(fte);
+                    } else if (fte > 0) {
+                        valoreMostrato = formattaFTE(fte);
+                    }
+
+                    rowHtml += `<td><span class="fte-cell ${classe}">${valoreMostrato}</span></td>`;
+                });
+
+                tr.innerHTML = rowHtml;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        /* =======================================
+           INIZIALIZZAZIONE
+        ======================================= */
+        document.addEventListener("DOMContentLoaded", () => {
+            console.log('🚀 Carico Giornaliero - Inizializzazione');
+            caricaDatiGiornalieri();
+            console.log('✅ Carico Giornaliero - Inizializzazione completata');
+        });
+    </script>
+
+    <!-- Include Common JS -->
+    <?!= HtmlService.createHtmlOutputFromFile('common').getContent() ?>
+
+</body>
+</html>

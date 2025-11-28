@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Le Mie Attività - TeamLoad</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+    :root {
+        /* --- PALETTE: CALM FOCUS (Style B) --- */
+        --primary: #0d9488;       /* Teal 600 - Principale */
+        --primary-dark: #0f766e;  /* Teal 700 - Hover */
+        --primary-light: #ccfbf1; /* Teal 100 - Sfondi leggeri */
+        
+        --bg-body: #f0f9ff;       /* Sky 50 - Sfondo Pagina Rilassante */
+        --bg-card: #ffffff;       /* Bianco Puro */
+        
+        --text-main: #334155;     /* Slate 700 - Testo Principale (Morbido) */
+        --text-muted: #64748b;    /* Slate 500 - Testo Secondario */
+        
+        --danger: #f43f5e;        /* Rose 500 - Errore (Meno aggressivo del rosso) */
+        --warning: #f59e0b;       /* Amber 500 */
+        --success: #10b981;       /* Emerald 500 */
+        
+        /* --- OMBRE COLORATE (Il segreto del design moderno) --- */
+        --shadow-sm: 0 1px 2px 0 rgba(13, 148, 136, 0.05);
+        --shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.1), 0 2px 4px -1px rgba(13, 148, 136, 0.06);
+        --shadow-lg: 0 10px 15px -3px rgba(13, 148, 136, 0.1), 0 4px 6px -2px rgba(13, 148, 136, 0.05);
+        
+        --radius: 12px;
+        --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .app-container, .container { display: flex; width: 100%; min-height: 100vh; }
+
+    /* --- SIDEBAR --- */
+    aside, .sidebar {
+        width: 260px;
+        background: rgba(255, 255, 255, 0.7); /* Bianco al 70% di opacità */
+        backdrop-filter: blur(12px);          /* Effetto sfocatura vetro */
+        -webkit-backdrop-filter: blur(12px);  /* Per Safari */        
+        border-right: 1px solid rgba(255, 255, 255, 0.5); /* Bordo semitrasparente */
+        padding: 24px;
+        display: flex; flex-direction: column;
+        position: sticky; top: 0; height: 100vh;
+        flex-shrink: 0;
+        z-index: 50;
+    }
+
+    .logo {
+        display: flex; align-items: center; gap: 10px;
+        padding-bottom: 24px; margin-bottom: 10px;
+        color: var(--primary);
+        font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px;
+    }
+    
+    .nav-menu, nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+
+    .nav-link, nav a {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px 14px;
+        text-decoration: none;
+        color: var(--text-muted);
+        border-radius: 8px;
+        font-weight: 500;
+        transition: var(--transition);
+        cursor: pointer;
+    }
+
+    .nav-link:hover, nav a:hover {
+        background: var(--bg-body);
+        color: var(--primary);
+        transform: translateX(4px);
+    }
+
+    .nav-link.active, nav a.active {
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        font-weight: 600;
+    }
+
+    .user-profile, .profile {
+        margin-top: auto; padding-top: 20px;
+        border-top: 1px solid #e2e8f0;
+        display: flex; align-items: center; gap: 12px;
+        font-size: 0.85rem; color: var(--text-muted);
+    }
+    .user-avatar {
+        width: 36px; height: 36px; background: var(--primary-light);
+        color: var(--primary); border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    /* --- MAIN CONTENT --- */
+    main, .main-content {
+        flex: 1; padding: 32px 40px;
+        overflow-y: auto;
+    }
+
+    .page-header {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 32px;
+    }
+    
+    h1 {
+        font-size: 1.8rem; font-weight: 800;
+        color: var(--text-main);
+        display: flex; align-items: center; gap: 12px;
+    }
+    h1 .material-icons-sharp { color: var(--primary); }
+
+    /* --- CARDS & CONTAINERS --- */
+    .card, .stat-card, .chart-card, .table-card {
+        background: var(--bg-card);
+        border-radius: var(--radius);
+        padding: 24px;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(255,255,255,0.5); /* Bordo sottile */
+        transition: var(--transition);
+        position: relative; overflow: hidden;
+    }
+
+    .card:hover, .stat-card:hover, .chart-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    h2 {
+        font-size: 1.1rem; font-weight: 700;
+        color: var(--text-main); margin-bottom: 20px;
+        display: flex; align-items: center; gap: 10px;
+    }
+
+    /* --- GRIDS (Dashboard) --- */
+    .stats-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 24px; margin-bottom: 32px;
+    }
+    .stat-value { font-size: 2.2rem; font-weight: 800; color: var(--text-main); margin: 10px 0 5px 0; display: block; }
+    .stat-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-icon { font-size: 2rem; opacity: 0.8; }
+
+    .charts-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+        gap: 24px; margin-bottom: 32px;
+    }
+    .chart-container { position: relative; height: 300px; width: 100%; }
+
+    /* --- TABLES --- */
+    .data-table, .daily-table, .config-table {
+        width: 100%; border-collapse: collapse;
+    }
+    th {
+        text-align: left; padding: 16px;
+        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+        color: var(--text-muted); font-weight: 700;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    td {
+        padding: 16px; border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem; color: var(--text-main); vertical-align: middle;
+    }
+    tr:hover td { background: #f8fafc; }
+
+    /* Badges & FTE Cells */
+    .badge, .fte-badge, .fte-cell {
+        padding: 4px 10px; border-radius: 20px;
+        font-weight: 600; font-size: 0.8rem; display: inline-block;
+    }
+    .badge-progetto { background: #e0f2fe; color: #0369a1; }
+    .badge-studio { background: #f3e8ff; color: #7e22ce; }
+    .fte-overload { background: #ffe4e6; color: #be123c; }
+    .fte-underload { background: #fef3c7; color: #b45309; }
+    .fte-ok { color: #94a3b8; }
+    
+    /* --- FORMS & INPUTS --- */
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; color: var(--text-main); }
+    .form-control, input[type="text"], input[type="number"], input[type="date"], select, textarea {
+        width: 100%; padding: 10px 14px;
+        border: 1px solid #cbd5e1; border-radius: 8px;
+        font-size: 0.95rem; background: #fff;
+        transition: var(--transition);
+    }
+    .form-control:focus, input:focus, select:focus, textarea:focus {
+        outline: none; border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    /* --- BUTTONS --- */
+    .btn {
+        display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+        padding: 10px 20px; border-radius: 8px; border: none;
+        font-weight: 600; cursor: pointer; transition: var(--transition);
+        font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--primary); color: white; box-shadow: var(--shadow-sm); }
+    .btn-primary:hover { background: var(--primary-dark); box-shadow: var(--shadow); transform: translateY(-1px); }
+    .btn-success { background: var(--primary); color: white; } /* Uniformiamo al tema */
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+    
+    .actions, .actions-bar { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: #f1f5f9; color: var(--text-muted); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: var(--transition); }
+    .btn-icon:hover { background: var(--primary); color: white; }
+
+    /* --- LOADER & SKELETON --- */
+    .loader-overlay {
+        position: fixed; inset: 0; background: rgba(255,255,255,0.8);
+        backdrop-filter: blur(4px); z-index: 9999;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .loader {
+        width: 40px; height: 40px;
+        border: 3px solid #e2e8f0; border-top-color: var(--primary);
+        border-radius: 50%; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Skeleton Shimmer */
+    @keyframes shimmer {
+        0% { background-position: -1000px 0; }
+        100% { background-position: 1000px 0; }
+    }
+    .skeleton {
+        animation: shimmer 2s infinite linear;
+        background: linear-gradient(to right, #f1f5f9 4%, #e2e8f0 25%, #f1f5f9 36%);
+        background-size: 1000px 100%;
+        border-radius: 6px; display: inline-block;
+    }
+    
+    /* Utility Skeletons */
+    .sk-text { height: 16px; width: 70%; margin-bottom: 8px; }
+    .sk-title { height: 24px; width: 40%; margin-bottom: 16px; }
+    .sk-card { height: 120px; width: 100%; border-radius: 12px; }
+    .sk-table-row { height: 40px; width: 100%; margin-bottom: 10px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .app-container, .container { flex-direction: column; }
+        aside, .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; padding: 16px; }
+        main, .main-content { padding: 20px; }
+        .charts-grid { grid-template-columns: 1fr; }
+    }
+</style>
+</head>
+<body>
+    <div class="loader-overlay" id="loader" style="display: none;">
+        <div class="loader"></div>
+    </div>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <span class="material-icons-sharp">insights</span>
+                <h1>TeamLoad</h1>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#" id="nav-dashboard" class="nav-link">
+                    <span class="material-icons-sharp">dashboard</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" id="nav-mie" class="nav-link active">
+                    <span class="material-icons-sharp">assignment_ind</span>
+                    <span>Le Mie Attività</span>
+                </a>
+                <a href="#" id="nav-carico" class="nav-link">
+                    <span class="material-icons-sharp">calendar_month</span>
+                    <span>Carico Giornaliero</span>
+                </a>
+                <a href="#" id="nav-team" class="nav-link">
+                    <span class="material-icons-sharp">people</span>
+                    <span>Gestione Team</span>
+                </a>
+                <? if (isAdmin) { ?>
+                <a href="#" id="nav-config" class="nav-link">
+                    <span class="material-icons-sharp">settings</span>
+                    <span>Configurazione</span>
+                </a>
+                <? } ?>
+            </nav>
+
+            <div class="user-profile">
+                <div class="user-avatar">
+                    <span class="material-icons-sharp">person</span>
+                </div>
+                <div class="user-info">
+                    <small id="user-email">Caricamento...</small>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <span class="material-icons-sharp">assignment_ind</span>
+                <div class="page-title">
+                    <h1>Le Mie Attività</h1>
+                </div>
+            </header>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h2>🎯 Ripartizione per Tipo</h2>
+                    <div class="chart-container">
+                        <canvas id="myTypeChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h2>⏱️ Carico Stimato (Ore/Giorni)</h2>
+                    <div class="chart-container">
+                        <canvas id="myEffortChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <h2>📋 Elenco Dettagliato</h2>
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Attività</th>
+                                <th>Durata</th>
+                                <th>Periodo</th>
+                                <th>Note</th>
+                                <th style="text-align: right;">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody id="activities-tbody">
+    <tr>
+        <td><div class="skeleton" style="width: 100px; height: 24px; border-radius: 20px;"></div></td>
+        <td><div class="skeleton sk-text" style="width: 40px;"></div></td>
+        <td><div class="skeleton sk-text" style="width: 180px;"></div></td>
+        <td><div class="skeleton sk-text"></div></td>
+        <td style="text-align: right;"><div class="skeleton btn-icon" style="display: inline-flex;"></div></td>
+    </tr>
+    <tr>
+        <td><div class="skeleton" style="width: 80px; height: 24px; border-radius: 20px;"></div></td>
+        <td><div class="skeleton sk-text" style="width: 40px;"></div></td>
+        <td><div class="skeleton sk-text" style="width: 180px;"></div></td>
+        <td><div class="skeleton sk-text"></div></td>
+        <td style="text-align: right;"><div class="skeleton btn-icon" style="display: inline-flex;"></div></td>
+    </tr>
+    <tr>
+        <td><div class="skeleton" style="width: 110px; height: 24px; border-radius: 20px;"></div></td>
+        <td><div class="skeleton sk-text" style="width: 40px;"></div></td>
+        <td><div class="skeleton sk-text" style="width: 180px;"></div></td>
+        <td><div class="skeleton sk-text"></div></td>
+        <td style="text-align: right;"><div class="skeleton btn-icon" style="display: inline-flex;"></div></td>
+    </tr>
+</tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal-content">
+            <button class="btn-close" id="close-edit">
+                <span class="material-icons-sharp">close</span>
+            </button>
+            <div class="modal-header">
+                <span class="material-icons-sharp" style="color: var(--primary); font-size: 32px;">edit</span>
+                <h2>Modifica Attività</h2>
+            </div>
+            <form id="edit-form">
+                <input type="hidden" id="edit-id" name="id">
+                <input type="hidden" id="edit-tipo" name="tipo">
+                
+                <div class="form-group">
+                    <label class="form-label">⏰ Durata</label>
+                    <select id="edit-durata" name="durata" class="form-control" required>
+                        <option value="" disabled selected>Caricamento opzioni...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📅 Data Inizio</label>
+                    <input type="date" id="edit-inizio" name="inizio" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📅 Data Fine (Calcolata se vuota)</label>
+                    <input type="date" id="edit-fine" name="fine" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">📝 Note</label>
+                    <textarea id="edit-note" name="note" class="form-control" rows="3"></textarea>
+                </div>
+                
+                <button type="submit" class="btn-submit">Salva Modifiche</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        window.APP_SCRIPT_URL = "<?!= scriptUrl ?>";
+        let currentTasks = [];
+        let globalClusterMap = {};
+        const editModal = document.getElementById('edit-modal');
+
+        function toggleLoader(show) {
+            document.getElementById('loader').style.display = show ? 'flex' : 'none';
+        }
+
+        function formattaData(d) {
+            if(!d) return '–';
+            return d.split('T')[0].split('-').reverse().join('/');
+        }
+
+        function getBadgeClass(tipo) {
+            const t = tipo.toLowerCase().trim().split(' ')[0];
+            return `badge-${t}`;
+        }
+
+async function load() {
+    // 1. FORZATURA DI CHIUSURA (Sicurezza)
+    document.getElementById('edit-modal').style.display = 'none';
+    
+    // Rimuoviamo il vecchio elemento spinner se esiste
+    const oldLoader = document.getElementById('loader');
+    if (oldLoader) {
+        oldLoader.remove();
+    }
+
+    try {
+        // --- MODIFICA PER PASSO 2: CARICAMENTO PARALLELO ---
+        // Scarichiamo sia le attività che la configurazione (Cluster) insieme
+        const [tasks, config] = await Promise.all([
+            scriptRunner.run('getMieAttivita'),
+            scriptRunner.run('getDatiPerForm')
+        ]);
+
+        // Salviamo i dati
+        currentTasks = tasks;
+        globalClusterMap = config.clusterMap; // <--- Questo serve per la tendina!
+        
+        // Renderizziamo
+        renderTable(tasks);
+        renderCharts(tasks);
+        
+    } catch(e) {
+        console.error(e);
+        alert("Errore caricamento: " + e.message);
+        document.getElementById('edit-modal').style.display = 'none';
+    } 
+}
+
+// Assicurati che il listener di DOMContentLoaded chiami load() correttamente:
+document.addEventListener("DOMContentLoaded", () => {
+    // ... navigazione ...
+    load(); // Chiamata alla funzione di caricamento
+    // ...
+});
+
+        function renderTable(tasks) {
+            const tb = document.getElementById('activities-tbody');
+            tb.innerHTML = "";
+            
+            if(tasks.length === 0) {
+                tb.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="empty-state">
+                            <span class="material-icons-sharp">inbox</span>
+                            <p>Nessuna attività trovata.</p>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tasks.forEach((t, i) => {
+                tb.innerHTML += `
+                    <tr>
+                        <td><span class="activity-badge ${getBadgeClass(t.tipo)}">${t.tipo}</span></td>
+                        <td><strong>${t.durata}</strong></td>
+                        <td>${formattaData(t.inizio)} <span style="color:#ccc">→</span> ${formattaData(t.fine)}</td>
+                        <td style="color:#666;">${t.note || '–'}</td>
+                        <td>
+                            <div class="actions">
+                                <button class="btn-icon" onclick="openEdit(${i})" title="Modifica">
+                                    <span class="material-icons-sharp">edit</span>
+                                </button>
+                                <button class="btn-icon delete" onclick="deleteTask('${t.id}')" title="Elimina">
+                                    <span class="material-icons-sharp">delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        function renderCharts(tasks) {
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.color = '#6b7280';
+            
+            const types = {};
+            tasks.forEach(t => {
+                if(!types[t.tipo]) types[t.tipo] = {count:0, sum:0};
+                types[t.tipo].count++;
+                types[t.tipo].sum += (t.effortTotale !== undefined ? t.effortTotale : parseFloat(t.durata)) || 0;
+            });
+            
+            const labels = Object.keys(types);
+            const counts = Object.values(types).map(x => x.count);
+            const sums = Object.values(types).map(x => x.sum);
+            
+            const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6'];
+
+            if(window.myChart1) window.myChart1.destroy();
+            if(window.myChart2) window.myChart2.destroy();
+
+            window.myChart1 = new Chart(document.getElementById('myTypeChart'), {
+                type: 'doughnut',
+                data: {
+                    labels,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: colors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                font: { size: 13, weight: '600' }
+                            }
+                        }
+                    }
+                }
+            });
+
+            window.myChart2 = new Chart(document.getElementById('myEffortChart'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Effort',
+                        data: sums,
+                        backgroundColor: colors,
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f3f4f6' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        window.openEdit = (i) => {
+    const t = currentTasks[i];
+
+    document.getElementById('edit-id').value = t.id;
+    document.getElementById('edit-tipo').value = t.tipo; // Campo nascosto ma utile
+
+    // --- LOGICA POPOLAMENTO TENDINA ---
+    const selectDurata = document.getElementById('edit-durata');
+    selectDurata.innerHTML = ""; // Pulisci
+
+    // 1. Cerca le opzioni per questo tipo di attività (es. "progetto")
+    const opzioni = globalClusterMap[t.tipo] || [];
+
+    if (opzioni.length > 0) {
+        // Se ci sono cluster definiti, crea le option
+        opzioni.forEach(opt => {
+            const option = document.createElement("option");
+            option.value = opt.value;
+            option.text = opt.label;
+            // Seleziona se corrisponde al valore attuale
+            if (parseFloat(opt.value) === parseFloat(t.durata)) {
+                option.selected = true;
+            }
+            selectDurata.appendChild(option);
+        });
+    } else {
+        // FALLBACK: Se non ci sono cluster per questo tipo, crea una opzione col valore attuale
+        // Questo evita che il form si rompa se cambi le configurazioni in futuro
+        const option = document.createElement("option");
+        option.value = t.durata;
+        option.text = `${t.durata} (Valore attuale)`;
+        option.selected = true;
+        selectDurata.appendChild(option);
+    }
+
+    document.getElementById('edit-inizio').value = t.inizio ? t.inizio.split('T')[0] : '';
+    document.getElementById('edit-fine').value = t.fine ? t.fine.split('T')[0] : '';
+    document.getElementById('edit-note').value = t.note;
+
+    document.getElementById('edit-modal').style.display = 'flex';
+};
+
+        window.closeEditModal = () => {
+            editModal.style.display = 'none';
+        };
+
+        document.getElementById('close-edit').onclick = closeEditModal;
+        
+        editModal.onclick = (e) => {
+            if (e.target === editModal) closeEditModal();
+        };
+
+        window.deleteTask = async (id) => {
+            if(!confirm("Sei sicuro di voler eliminare questa attività?")) return;
+            toggleLoader(true);
+            try {
+                await scriptRunner.run('cancellaAttivita', id);
+                load();
+            } catch(e) {
+                alert(e.message);
+                toggleLoader(false);
+            }
+        };
+
+        document.getElementById('edit-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            toggleLoader(true);
+            try {
+                await scriptRunner.run('modificaAttivita', Object.fromEntries(fd));
+                closeEditModal();
+                load();
+            } catch(e) {
+                alert(e.message);
+                toggleLoader(false);
+            }
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            ['dashboard','mie','carico','team','config'].forEach(p => {
+                const el = document.getElementById('nav-'+p);
+                if(el) el.onclick = (e) => {
+                    e.preventDefault();
+                    window.open("<?!= scriptUrl ?>?page="+p, "_top");
+                };
+            });
+            
+            load();
+            
+            google.script.run
+                .withSuccessHandler(e => document.getElementById('user-email').textContent = e)
+                .getUserEmail();
+        });
+    </script>
+
+    <?!= HtmlService.createHtmlOutputFromFile('common').getContent() ?>
+</body>
+</html>
